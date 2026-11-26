@@ -327,17 +327,17 @@ export default function OrderScreen({ items, addons }: { items: MenuItem[]; addo
             >
               {selectedCategory}
             </h3>
-            {displayCards.length === 0 ? <p className="rounded-2xl border border-dashed border-roast/20 bg-counter p-8 text-center text-muted">No items in this category yet.</p> : <div className={`grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:gap-4 ${selectedCategory === "Burgers" ? "md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6" : "md:grid-cols-3 lg:grid-cols-2 2xl:grid-cols-3"}`}>
+            {displayCards.length === 0 ? <p className="rounded-2xl border border-dashed border-roast/20 bg-counter p-8 text-center text-muted">No items in this category yet.</p> : <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6">
               {displayCards.map((card) => {
                 if (card.kind === "sized-drink") {
-                  return <article key={`sized-drink-${card.name}`} className="cafe-product min-w-0 rounded-2xl border p-4 text-roast sm:p-5">
-                    <ProductPhoto name={card.name} />
+                  return <article key={`sized-drink-${card.name}`} className="cafe-product min-w-0 rounded-2xl border p-2 text-roast sm:p-3">
                     <ProductMark category={selectedCategory} itemName={card.name} />
-                    <h4 className="mb-4 min-h-7 text-base font-semibold leading-snug sm:text-lg">{card.name}</h4>
+                    <ProductPhoto name={card.name} />
+                    <h4 className="mb-3 min-h-7 text-sm font-semibold leading-snug sm:text-base">{card.name}</h4>
                     <div className="grid grid-cols-2 gap-2">{card.sizes.map((item) => {
                       const quantity = productQuantity(cart, item.id);
                       const size = item.name.match(/\((\d+) oz\)$/)?.[1] ?? "";
-                      return <button key={item.id} type="button" aria-label={`Add ${card.name}, ${size} ounces, to order`} disabled={isSaving || !cartRestored || quantity >= 99} onClick={() => beginAddItem(item)} className={`relative flex min-h-14 touch-manipulation flex-col items-center justify-center rounded-xl border px-2 py-2 text-sm font-semibold hover:border-pistachio focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pistachio disabled:opacity-50 ${quantity > 0 ? "border-pistachio bg-pistachio/10" : "border-roast/20"}`}>
+                      return <button key={item.id} type="button" aria-label={`Add ${card.name}, ${size} ounces, to order`} disabled={isSaving || !cartRestored || quantity >= 99} onClick={() => beginAddItem(item)} className={`relative flex min-h-12 touch-manipulation flex-col items-center justify-center rounded-xl border px-2 py-1 text-xs font-semibold hover:border-pistachio focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pistachio disabled:opacity-50 sm:text-sm ${quantity > 0 ? "border-pistachio bg-pistachio/10" : "border-roast/20"}`}>
                         <span>{size} oz</span><span className="mt-0.5 tabular-nums">{formatPeso(item.price_centavos)}</span>
                         {quantity > 0 && <span className="absolute -right-2 -top-2 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-pistachio px-1 text-xs text-counter">{quantity}</span>}
                       </button>;
@@ -347,8 +347,6 @@ export default function OrderScreen({ items, addons }: { items: MenuItem[]; addo
                 const { item } = card;
                 const quantity = productQuantity(cart, item.id);
                 const quantityLimitReached = quantity >= 99;
-                const isBurger = item.category === "Burgers";
-
                 return (
                   <button
                     key={item.id}
@@ -360,19 +358,19 @@ export default function OrderScreen({ items, addons }: { items: MenuItem[]; addo
                     }
                     disabled={isSaving || !cartRestored || quantityLimitReached}
                     onClick={() => beginAddItem(item)}
-                    className={`cafe-product relative flex touch-manipulation flex-col justify-between rounded-2xl border bg-counter text-left text-roast transition-transform duration-100 active:scale-[0.98] hover:border-pistachio/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pistachio motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 ${isBurger ? "min-h-0 p-2 sm:p-3" : "min-h-40 p-4 sm:p-5"} ${quantity > 0 ? "border-pistachio ring-1 ring-pistachio/40" : "border-roast/15"}`}
+                    className={`cafe-product relative flex min-h-0 touch-manipulation flex-col justify-between rounded-2xl border bg-counter p-2 text-left text-roast transition-transform duration-100 active:scale-[0.98] hover:border-pistachio/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pistachio motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 sm:p-3 ${quantity > 0 ? "border-pistachio ring-1 ring-pistachio/40" : "border-roast/15"}`}
                   >
                     {quantity > 0 && (
                       <span className="absolute right-3 top-3 inline-flex min-h-7 min-w-7 items-center justify-center rounded-full bg-pistachio px-2 text-sm font-bold text-counter tabular-nums">
                         {quantity}
                       </span>
                     )}
-                    <div className={isBurger ? "mb-1 scale-90 origin-left" : ""}><ProductMark category={selectedCategory} itemName={item.name} /></div>
+                    <ProductMark category={selectedCategory} itemName={item.name} />
                     <ProductPhoto name={item.name} />
-                    <span className={`${isBurger ? "pr-7 text-sm sm:text-base" : "pr-8 text-base sm:text-lg"} font-semibold leading-snug`}>
+                    <span className="pr-7 text-sm font-semibold leading-snug sm:text-base">
                       {item.name}
                     </span>
-                    <span className={`${isBurger ? "mt-2 text-base sm:text-lg" : "mt-4 text-lg sm:text-xl"} font-semibold text-roast tabular-nums`}>
+                    <span className="mt-2 text-base font-semibold text-roast tabular-nums sm:text-lg">
                       {formatPeso(item.price_centavos)}
                     </span>
                   </button>
@@ -385,7 +383,7 @@ export default function OrderScreen({ items, addons }: { items: MenuItem[]; addo
         <aside
           id="order-ticket"
           aria-labelledby="ticket-heading"
-          className="cafe-ticket relative min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-roast/10 p-4 text-roast sm:p-5 lg:p-6"
+          className="cafe-ticket relative mx-auto w-full min-w-0 max-w-2xl scroll-mt-24 overflow-hidden rounded-2xl border border-roast/10 p-4 text-roast sm:p-5 lg:p-6"
         >
           {saveFeedback?.kind === "success" && (
             <div aria-live="polite" className="mb-4 rounded-xl border border-pistachio/25 bg-counter/70 p-4 text-center text-pistachio motion-safe:animate-[feedback-fade_180ms_ease-out] motion-reduce:animate-none">

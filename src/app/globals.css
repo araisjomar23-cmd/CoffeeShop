@@ -79,9 +79,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .cafe-brand-logo { display: block; width: 64px; height: 64px; border-radius: 50%; object-fit: contain; flex-shrink: 0; }
 .cafe-brand strong { display: block; font-family: var(--font-young-serif), Georgia, serif; font-size: 21px; font-weight: 400; letter-spacing: -.6px; }
 .cafe-brand small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
-.cafe-nav { display: flex; align-items: center; gap: 4px; padding: 5px; border: 1px solid #e8e1d5; border-radius: 15px; background: #eee9df; }
+.cafe-nav { display: flex; width: max-content; max-width: 100%; align-items: center; justify-content: center; gap: 4px; margin-inline: auto; padding: 5px; border: 1px solid #e8e1d5; border-radius: 15px; background: #eee9df; }
 .cafe-nav-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 11px; color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; transition: background-color 150ms ease, color 150ms ease; }
-.cafe-nav-link:hover { background: #e4ddcf; color: var(--roast); }
+.cafe-nav-link:hover { background: transparent; color: var(--roast); }
 .cafe-nav-active, .cafe-nav-active:hover { background: var(--pistachio); color: #fffefa; box-shadow: 0 2px 4px #243c2715; }
 .cafe-signout .cafe-nav-link { border: 1px solid #dfd7ca; background: transparent; }
 .cafe-page-intro { padding-top: 30px; }
@@ -111,8 +111,8 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 button:not(:disabled), summary { cursor: pointer; }
 @media (max-width: 900px) {
   .cafe-topbar { flex-wrap: wrap; gap: 16px; }
-  .cafe-nav { order: 3; width: 100%; }
-  .cafe-nav > a { flex: 1; }
+  .cafe-nav { order: 3; }
+  .cafe-nav > a { flex: 0 0 auto; }
   .cafe-signout { margin-left: auto; }
 }
 @media (max-width: 600px) {
@@ -132,6 +132,7 @@ button:not(:disabled), summary { cursor: pointer; }
   .cafe-queue-tab span { min-width: 20px; font-size: 12px; }
   .cafe-queue-tools > div:last-child { width: 100%; }
 }
+@media (max-width: 420px) { .cafe-nav { justify-content: flex-start; } }
 @media (prefers-reduced-motion: reduce) { .cafe-nav-link { transition: none; } }
 
 .cafe-nav-link svg { flex-shrink: 0; }

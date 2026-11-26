@@ -3,19 +3,20 @@ import PageHeader from "@/components/PageHeader";
 import Icon from "@/components/Icon";
 import { SHOP_NAME } from "@/lib/shop";
 
-type LoadingScreen = "order" | "kitchen" | "sales" | "ticket";
+type LoadingScreen = "order" | "kitchen" | "sales" | "dashboard" | "ticket";
 
 const descriptions = {
   order: "Pick a favorite, add the extras, and make someone's day.",
   kitchen: "From the first pour to the final pickup. Keep your counter moving.",
   sales: "Sales, favorites, and the numbers behind every cup.",
+  dashboard: "Sales, order trends, and best sellers across any period.",
 };
 
 export default function RouteLoading({ screen, title, contentOnly = false }: { screen: LoadingScreen; title: string; contentOnly?: boolean }) {
   const content = <div aria-busy="true">
-    <p role="status" className="sr-only">Loading {screen === "order" ? "menu" : screen === "kitchen" ? "orders" : screen === "ticket" ? "order ticket" : "sales overview"}...</p>
+    <p role="status" className="sr-only">Loading {screen === "order" ? "menu" : screen === "kitchen" ? "orders" : screen === "ticket" ? "order ticket" : screen === "dashboard" ? "dashboard" : "sales overview"}...</p>
     <div aria-hidden="true" className="motion-safe:animate-pulse">
-      {screen === "sales" ? <SalesSkeleton /> : screen === "order" ? <OrderSkeleton /> : screen === "kitchen" ? <KitchenSkeleton /> : <TicketSkeleton />}
+      {screen === "sales" || screen === "dashboard" ? <SalesSkeleton /> : screen === "order" ? <OrderSkeleton /> : screen === "kitchen" ? <KitchenSkeleton /> : <TicketSkeleton />}
     </div>
   </div>;
 

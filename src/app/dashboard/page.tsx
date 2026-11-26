@@ -23,7 +23,7 @@ type DateRange = { startDate: string; endDate: string; period: DashboardPeriod }
 type TrendPoint = { key: string; label: string; total: number };
 
 export default function DashboardPage({ searchParams }: { searchParams: DashboardSearchParams }) {
-  return <Suspense fallback={<RouteLoading screen="sales" title="Dashboard" />}><AuthorizedDashboard searchParams={searchParams} /></Suspense>;
+  return <Suspense fallback={<RouteLoading screen="dashboard" title="Dashboard" />}><AuthorizedDashboard searchParams={searchParams} /></Suspense>;
 }
 
 async function AuthorizedDashboard({ searchParams }: { searchParams: DashboardSearchParams }) {
@@ -33,7 +33,7 @@ async function AuthorizedDashboard({ searchParams }: { searchParams: DashboardSe
   return (
     <main className="cafe-shell">
       <PageHeader current="dashboard" role={role} title="Dashboard" description="Sales, order trends, and best sellers across any period." />
-      <Suspense fallback={<RouteLoading screen="sales" title="Dashboard" contentOnly />}>
+      <Suspense fallback={<RouteLoading screen="dashboard" title="Dashboard" contentOnly />}>
         <DashboardContent searchParams={searchParams} />
       </Suspense>
     </main>
