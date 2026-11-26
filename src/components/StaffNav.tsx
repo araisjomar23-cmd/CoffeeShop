@@ -17,7 +17,7 @@ export default function StaffNav({ current, role }: { current: "order" | "kitche
       </Link>
     <nav aria-label="Main navigation" className="cafe-nav">
       {role === "owner" && <Link aria-current={current === "dashboard" ? "page" : undefined} href="/dashboard" className={current === "dashboard" ? activeClass : inactiveClass}><Icon name="dashboard" />Dashboard</Link>}
-      <Link aria-current={current === "order" ? "page" : undefined} href="/" className={current === "order" ? activeClass : inactiveClass}><Icon name="plus" />New order</Link>
+      <Link aria-current={current === "order" ? "page" : undefined} href="/" className={current === "order" ? activeClass : inactiveClass}>New order</Link>
       <Link aria-current={current === "kitchen" ? "page" : undefined} href="/kitchen" className={current === "kitchen" ? activeClass : inactiveClass}><Icon name="orders" />Orders</Link>
       {role === "owner" && <Link aria-current={current === "sales" ? "page" : undefined} href="/summary" className={current === "sales" ? activeClass : inactiveClass}><Icon name="sales" />Sales</Link>}
     </nav>

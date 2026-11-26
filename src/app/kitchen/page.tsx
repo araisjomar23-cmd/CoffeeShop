@@ -8,6 +8,7 @@ import { formatPeso } from "@/lib/money";
 import ProductPhoto from "@/components/ProductPhoto";
 import PageHeader from "@/components/PageHeader";
 import KitchenOrderActions from "@/components/KitchenOrderActions";
+import KitchenOrderStatus, { KitchenOrderStatusBadge } from "@/components/KitchenOrderStatus";
 import KitchenQueueRefresh from "@/components/KitchenQueueRefresh";
 import CancelOrderForm from "@/components/CancelOrderForm";
 import EditActiveOrder from "@/components/EditActiveOrder";
@@ -78,7 +79,7 @@ async function AuthorizedKitchenPage({ searchParams }: { searchParams: KitchenSe
           <>
             <section aria-labelledby="queue-heading">
               <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><h2 id="queue-heading" className="text-xl font-semibold">{viewLabel}</h2><p className="mt-1 text-sm text-muted">{visibleOrders.length} {visibleOrders.length === 1 ? "order" : "orders"}{view === "new" ? " to make" : view === "ready" ? " waiting for pickup" : " served today"}</p></div><Link href="/" className="inline-flex min-h-11 items-center rounded-xl border border-roast/15 bg-counter px-4 text-sm font-semibold">+ New order</Link></div>
-              {visibleOrders.length === 0 ? <div className="rounded-2xl border border-dashed border-roast/15 bg-counter px-6 py-16 text-center"><p className="font-display text-2xl">{view === "new" ? "A moment to catch your breath." : view === "ready" ? "Nothing waiting at the counter." : "A fresh day ahead."}</p><p className="mt-3 text-sm text-muted">{view === "new" ? "New orders will appear here when they are placed." : view === "ready" ? "Mark an order ready when it is prepared." : "Completed orders for today will appear here."}</p></div> : <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">{visibleOrders.map((order) => <KitchenOrderCard key={order.id} order={order} role={role} menuItems={menuItems} addons={addons} compact={view === "completed"} />)}</ul>}
+              {visibleOrders.length === 0 ? <div className="rounded-2xl border border-dashed border-roast/15 bg-counter px-6 py-16 text-center"><p className="font-display text-2xl">{view === "new" ? "A moment to catch your breath." : view === "ready" ? "Nothing waiting at the counter." : "A fresh day ahead."}</p><p className="mt-3 text-sm text-muted">{view === "new" ? "New orders will appear here when they are placed." : view === "ready" ? "Mark an order ready when it is prepared." : "Completed orders for today will appear here."}</p></div> : <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">{visibleOrders.map((order) => <KitchenOrderCard key={order.id} order={order} role={role} menuItems={menuItems} addons={addons} compact={view === "completed"} queueView={view} />)}</ul>}
             </section>
           </>
         )}
@@ -87,18 +88,18 @@ async function AuthorizedKitchenPage({ searchParams }: { searchParams: KitchenSe
   );
 }
 
-function KitchenOrderCard({ order, role, menuItems, addons, compact = false }: { order: KitchenOrder; role: StaffRole; menuItems: MenuOption[]; addons: MenuOption[]; compact?: boolean }) {
+function KitchenOrderCard({ order, role, menuItems, addons, compact = false, queueView }: { order: KitchenOrder; role: StaffRole; menuItems: MenuOption[]; addons: MenuOption[]; compact?: boolean; queueView: "new" | "ready" | "completed" }) {
   return (
-    <li data-status={order.status} className="cafe-order-card min-w-0 rounded-2xl border bg-counter p-4 sm:p-5">
+    <KitchenOrderStatus initialStatus={order.status as "new" | "ready" | "completed"} queueView={queueView}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 break-words"><p className="font-sans font-semibold text-3xl">#{order.order_number}</p><p className="mt-1 text-sm text-muted">{formatTime(order.created_at)} · {order.order_type?.replace("_", " ") ?? "Order"}{order.customer_name?.trim() ? ` · ${order.customer_name.trim()}` : ""}</p></div>
-        <span className={`inline-flex min-h-8 shrink-0 items-center rounded-full px-3 text-sm font-semibold capitalize ${order.status === "new" ? "bg-sticky text-roast" : order.status === "ready" ? "bg-pistachio/10 text-pistachio" : "bg-steam text-muted"}`}>{order.status === "new" ? "Preparing" : order.status}</span>
+        <KitchenOrderStatusBadge initialStatus={order.status as "new" | "ready" | "completed"} />
       </div>
       <ul className="mt-4 divide-y divide-roast/10">{order.order_items.map((item, index) => <li key={`${item.item_name}-${index}`} className="flow-root py-3"><ProductPhoto name={item.item_name} thumbnail /><p className="break-words font-semibold"><span className="mr-2 text-muted">{item.quantity}×</span>{item.item_name}</p>{item.note && <p className="mt-1 break-words pl-7 text-sm text-muted">Note: {item.note}</p>}</li>)}</ul>
       {!compact && <p className="mt-3 border-t border-roast/10 pt-3 text-right font-semibold tabular-nums">{formatPeso(order.total_centavos)}</p>}
       <KitchenOrderActions orderId={order.id} status={order.status} />
       {!compact && <div className="mt-2 flex flex-wrap items-center gap-4"><EditActiveOrder orderId={order.id} orderNumber={order.order_number} revision={order.revision} originalTotal={order.total_centavos} paymentMethod={order.payment_method} customerName={order.customer_name} orderType={order.order_type === "dine_in" ? "dine_in" : "takeaway"} items={order.order_items.map((item) => ({ id: item.id, name: item.item_name, unitPriceCentavos: item.unit_price_centavos, quantity: item.quantity, note: item.note ?? "" }))} menuItems={menuItems} addons={addons} />{role === "owner" && <CancelOrderForm orderId={order.id} revision={order.revision} totalCentavos={order.total_centavos} paymentMethod={order.payment_method} />}</div>}
-    </li>
+    </KitchenOrderStatus>
   );
 }
 

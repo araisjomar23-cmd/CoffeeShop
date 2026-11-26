@@ -29,6 +29,21 @@ export default function ProductPhoto({ name, thumbnail = false }: { name: string
   const photo = productPhotos[flavor];
   if (!photo) return null;
   const isFood = photo === "fries-overload-light" || photo === "cheese-overload-nachos-light" || photo === "combo-meal-light" || photo.endsWith("-burger-light");
+  const isBurger = photo.endsWith("-burger-light");
+
+  if (isBurger && !thumbnail) {
+    return (
+      <div className="relative mb-4 aspect-square w-full overflow-hidden rounded-xl bg-[#eeeae1]">
+        <Image
+          src={`/menu/${photo}.webp`}
+          alt={flavor}
+          fill
+          sizes="(max-width: 379px) 80vw, (max-width: 767px) 40vw, 240px"
+          className="scale-[0.58] object-contain"
+        />
+      </div>
+    );
+  }
 
   return (
     <Image
