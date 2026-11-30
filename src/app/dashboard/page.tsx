@@ -97,7 +97,7 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
 
       <section aria-labelledby="trend-heading" className={styles.panel}>
         <div className={styles.panelHeading}><div><h2 id="trend-heading">{dailySalesTitle}</h2><p>Order sales by date, excluding cancelled orders. Tap or hover a bar for sales and order count.</p></div></div>
-        {trend.length ? <SalesTrendChart key={`${startDate}:${endDate}`} points={trend} fitDesktop={differenceInDays(startDate, endDate) <= 35} /> : <p className={styles.empty}>No sales for this period yet.</p>}
+        {trend.length ? <SalesTrendChart key={`${startDate}:${endDate}`} points={trend} fitDesktop={differenceInDays(startDate, endDate) <= 35} fitPhone={trend.length <= 7} /> : <p className={styles.empty}>No sales for this period yet.</p>}
       </section>
 
       <section aria-labelledby="flow-heading" className={styles.panel}>

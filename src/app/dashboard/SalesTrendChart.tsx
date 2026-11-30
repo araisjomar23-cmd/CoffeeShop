@@ -14,7 +14,7 @@ export type SalesTrendPoint = {
   isBest: boolean;
 };
 
-export default function SalesTrendChart({ points, fitDesktop }: { points: SalesTrendPoint[]; fitDesktop: boolean }) {
+export default function SalesTrendChart({ points, fitDesktop, fitPhone }: { points: SalesTrendPoint[]; fitDesktop: boolean; fitPhone: boolean }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const maxTotal = Math.max(0, ...points.map((point) => point.total));
@@ -25,7 +25,7 @@ export default function SalesTrendChart({ points, fitDesktop }: { points: SalesT
       <div
         role="group"
         aria-label="Sales bars by date"
-        className={`${styles.trendChart} ${fitDesktop ? styles.trendChartFit : styles.trendChartScroll}`}
+        className={`${styles.trendChart} ${fitDesktop ? styles.trendChartFit : styles.trendChartScroll} ${fitPhone ? styles.trendChartPhoneFit : ""}`}
         style={fitDesktop ? { gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` } : undefined}
       >
         {points.map((point) => {
