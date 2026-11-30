@@ -113,11 +113,7 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
         <div><p className={styles.eyebrow}>{date === today ? "Today's sales" : "Sales for"}</p><h2 className={styles.dateTitle}>{dateLabel}</h2></div>
         <div className={styles.dateActions}>
           <SalesDatePicker date={date} today={today} />
-          <form action="/summary/export" method="get" className={styles.downloadForm}>
-            <input type="hidden" name="date" value={date} />
-            <label className={styles.startingCash}>Starting cash <span>(optional)</span><input type="number" name="startingCash" min="0" step="0.01" inputMode="decimal" placeholder="PHP" aria-label="Starting cash in pesos for the cash drawer check" /></label>
-            <button className={styles.download}><Icon name="download" />Download PDF</button>
-          </form>
+          <a href={`/summary/export?date=${date}`} className={styles.download}><Icon name="download" />Download PDF</a>
         </div>
       </section>
       <section aria-label="Sales statistics" className={styles.stats}>
@@ -191,7 +187,6 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
         <form action="/summary/export" method="get" className={styles.rangeForm}>
           <label>From<input type="date" name="startDate" required defaultValue={date} max={today} /></label>
           <label>To<input type="date" name="endDate" required defaultValue={date} max={today} /></label>
-          <label>Starting cash (optional)<input type="number" name="startingCash" min="0" step="0.01" inputMode="decimal" placeholder="PHP" /></label>
           <button className={styles.download}><Icon name="download" />Download range PDF</button>
         </form>
         <p className={styles.eyebrow}>Download sales and order details for up to one year.</p>
