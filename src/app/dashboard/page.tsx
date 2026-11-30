@@ -7,13 +7,14 @@ import { requireStaffRole } from "@/lib/auth";
 import { formatPeso } from "@/lib/money";
 import type { SalesReportSummary } from "@/lib/sales-report";
 import { createClient } from "@/lib/supabase/server";
+import SalesTrendChart, { type SalesTrendPoint } from "./SalesTrendChart";
 import styles from "./dashboard.module.css";
 
 type DashboardPeriod = "today" | "this-week" | "last-week" | "this-month" | "custom";
 type DashboardQuery = Record<string, string | string[] | undefined>;
 type DashboardSearchParams = Promise<DashboardQuery>;
 type DateRange = { startDate: string; endDate: string; period: DashboardPeriod };
-type TrendPoint = { key: string; label: string; total: number };
+type TrendPoint = SalesTrendPoint;
 
 export default function DashboardPage({ searchParams }: { searchParams: DashboardSearchParams }) {
   return <Suspense fallback={<RouteLoading screen="dashboard" title="Dashboard" />}><AuthorizedDashboard searchParams={searchParams} /></Suspense>;
@@ -36,7 +37,8 @@ async function AuthorizedDashboard({ searchParams }: { searchParams: DashboardSe
 async function DashboardContent({ searchParams }: { searchParams: DashboardSearchParams }) {
   await connection();
   const params = await searchParams;
-  const range = getDateRange(params, manilaToday());
+  const today = manilaToday();
+  const range = getDateRange(params, today);
   const { startDate, endDate, period } = range;
   const periodLabel = getPeriodLabel(period);
   let report: SalesReportSummary;
@@ -44,7 +46,7 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
   try {
     const supabase = await createClient();
     const requestStartedAt = performance.now();
-    const { data, error } = await supabase.rpc("get_sales_report_summary_v2", { p_from: startDate, p_to: endDate });
+    const { data, error } = await supabase.rpc("get_sales_report_summary_v3", { p_from: startDate, p_to: endDate });
     if (error) throw error;
     if (!data) throw new Error("The report summary was empty.");
     report = data as unknown as SalesReportSummary;
@@ -59,9 +61,8 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
   const { salesOrderCount, cancelledCount, salesCentavos, averageCentavos, paymentTotals, rankedItems, collections, statusCounts, recentOrders } = report;
   const paymentTotal = paymentTotals.cash + paymentTotals.e_wallet + paymentTotals.card + paymentTotals.unrecorded;
   const dateLabel = formatDateRange(startDate, endDate);
-  const trend = buildSalesTrend(report.dailySales, startDate, endDate);
+  const trend = buildSalesTrend(report.dailySales, startDate, endDate, today);
   const dailySalesTitle = differenceInDays(startDate, endDate) > 35 ? "Weekly sales trend" : "Sales by day";
-  const maxTrendSales = Math.max(0, ...trend.map((point) => point.total));
 
   return (
     <div className={styles.dashboard}>
@@ -95,16 +96,8 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
       </section>
 
       <section aria-labelledby="trend-heading" className={styles.panel}>
-        <div className={styles.panelHeading}><div><h2 id="trend-heading">{dailySalesTitle}</h2><p>Order sales by date, excluding cancelled orders. Longer ranges are grouped by week.</p></div></div>
-        {trend.length ? <div className={styles.trendScroller}><div className={styles.trendChart} role="img" aria-label={`${dailySalesTitle}: ${trend.map((point) => `${point.label}, ${formatPeso(point.total)}`).join("; ")}`}>
-          {trend.map((point) => {
-            const height = point.total === 0 ? 0 : Math.max(5, Math.round(point.total / maxTrendSales * 100));
-            return <div key={point.key} className={styles.trendColumn} title={`${point.label}: ${formatPeso(point.total)}`}>
-              <div className={styles.trendTrack}><span className={styles.trendBar} style={{ height: `${height}%` }} /></div>
-              <span className={styles.trendLabel}>{point.label}</span>
-            </div>;
-          })}
-        </div></div> : <p className={styles.empty}>No sales for this period yet.</p>}
+        <div className={styles.panelHeading}><div><h2 id="trend-heading">{dailySalesTitle}</h2><p>Order sales by date, excluding cancelled orders. Tap or hover a bar for sales and order count.</p></div></div>
+        {trend.length ? <SalesTrendChart key={`${startDate}:${endDate}`} points={trend} fitDesktop={differenceInDays(startDate, endDate) <= 35} /> : <p className={styles.empty}>No sales for this period yet.</p>}
       </section>
 
       <section aria-labelledby="flow-heading" className={styles.panel}>
@@ -152,12 +145,12 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
 
       <section aria-labelledby="recent-heading" className={styles.panel}>
         <div className={styles.panelHeading}><div><h2 id="recent-heading">Recent orders</h2><p>Latest tickets placed {periodLabel.toLowerCase()}.</p></div><Link href="/kitchen">All orders <span aria-hidden="true">→</span></Link></div>
-        {recentOrders.length ? <ul className={styles.recentList}>{recentOrders.map((order) => <li key={order.id}>
+        {recentOrders.length ? <div className={styles.recentScroller} tabIndex={0} aria-label="Recent orders; scroll to see more"><ul className={styles.recentList}>{recentOrders.map((order) => <li key={order.id}>
           <div className={styles.orderIdentity}><strong>#{order.order_number}</strong><span>{order.customer_name?.trim() || "No name"}</span></div>
           <span className={styles.orderTime}>{formatManilaTime(order.created_at)}</span>
           <StatusPill status={order.status} />
           <strong className={`${styles.orderAmount} ${order.status === "cancelled" ? styles.cancelledAmount : ""}`}>{formatPeso(order.status === "cancelled" ? 0 : order.total_centavos)}</strong>
-        </li>)}</ul> : <p className={styles.empty}>No orders placed in this period yet.</p>}
+        </li>)}</ul></div> : <p className={styles.empty}>No orders placed in this period yet.</p>}
       </section>
 
       <p className={styles.footnote}>Order sales are based on orders placed in the selected period and exclude cancellations. Money recorded reflects payment events logged during that period.</p>
@@ -226,29 +219,47 @@ function periodHref(period: Exclude<DashboardPeriod, "custom">) {
   return `/dashboard?period=${period}`;
 }
 
-function buildSalesTrend(dailySales: SalesReportSummary["dailySales"], startDate: string, endDate: string): TrendPoint[] {
+function buildSalesTrend(dailySales: SalesReportSummary["dailySales"], startDate: string, endDate: string, today: string): TrendPoint[] {
   const days = differenceInDays(startDate, endDate);
-  const totals = new Map<string, number>();
+  const daily = new Map<string, { total: number; orderCount: number }>();
+  for (const point of dailySales) daily.set(point.date, { total: point.total, orderCount: point.orderCount ?? 0 });
+  let points: Omit<TrendPoint, "isBest">[];
 
   if (days <= 35) {
-    for (const point of dailySales) totals.set(point.date, point.total);
-    return Array.from({ length: days }, (_, index) => {
+    points = Array.from({ length: days }, (_, index) => {
       const key = shiftDate(startDate, index);
-      return { key, label: days <= 7 ? weekdayLabel(key) : String(Number(key.slice(-2))), total: totals.get(key) ?? 0 };
+      const previousKey = index > 0 ? shiftDate(key, -1) : "";
+      const monthChanged = index === 0 || key.slice(0, 7) !== previousKey.slice(0, 7);
+      const label = monthChanged ? formatShortDate(key) : days <= 7 ? weekdayLabel(key) : String(Number(key.slice(-2)));
+      const value = daily.get(key) ?? { total: 0, orderCount: 0 };
+      const tooltip = `${formatShortDate(key)} · ${formatPeso(value.total)} · ${value.orderCount} ${value.orderCount === 1 ? "order" : "orders"}`;
+      return { key, label, total: value.total, orderCount: value.orderCount, tooltip, isToday: key === today };
+    });
+  } else {
+    const weeks = new Map<string, { total: number; orderCount: number }>();
+    for (const point of dailySales) {
+      const key = weekStart(point.date);
+      const total = weeks.get(key) ?? { total: 0, orderCount: 0 };
+      total.total += point.total;
+      total.orderCount += point.orderCount ?? 0;
+      weeks.set(key, total);
+    }
+    const firstWeek = weekStart(startDate);
+    const lastWeek = weekStart(endDate);
+    const weekCount = Math.floor((Date.parse(`${lastWeek}T00:00:00Z`) - Date.parse(`${firstWeek}T00:00:00Z`)) / 604800000) + 1;
+    points = Array.from({ length: weekCount }, (_, index) => {
+      const key = shiftDate(firstWeek, index * 7);
+      const weekEnd = shiftDate(key, 6);
+      const displayStart = key < startDate ? startDate : key;
+      const displayEnd = weekEnd > endDate ? endDate : weekEnd;
+      const value = weeks.get(key) ?? { total: 0, orderCount: 0 };
+      const tooltip = `${formatWeekRange(displayStart, displayEnd)} · ${formatPeso(value.total)} · ${value.orderCount} ${value.orderCount === 1 ? "order" : "orders"}`;
+      return { key, label: formatWeekRange(displayStart, displayEnd), total: value.total, orderCount: value.orderCount, tooltip, isToday: today >= displayStart && today <= displayEnd };
     });
   }
 
-  for (const point of dailySales) {
-    const key = weekStart(point.date);
-    totals.set(key, (totals.get(key) ?? 0) + point.total);
-  }
-  const firstWeek = weekStart(startDate);
-  const lastWeek = weekStart(endDate);
-  const weekCount = Math.floor((Date.parse(`${lastWeek}T00:00:00Z`) - Date.parse(`${firstWeek}T00:00:00Z`)) / 604800000) + 1;
-  return Array.from({ length: weekCount }, (_, index) => {
-    const key = shiftDate(firstWeek, index * 7);
-    return { key, label: formatShortDate(key), total: totals.get(key) ?? 0 };
-  });
+  const bestTotal = Math.max(0, ...points.map((point) => point.total));
+  return points.map((point) => ({ ...point, isBest: bestTotal > 0 && point.total === bestTotal }));
 }
 
 function weekdayLabel(value: string) {
@@ -257,6 +268,14 @@ function weekdayLabel(value: string) {
 
 function formatShortDate(value: string) {
   return new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric" }).format(new Date(`${value}T12:00:00+08:00`));
+}
+
+function formatWeekRange(startDate: string, endDate: string) {
+  const startMonth = startDate.slice(0, 7);
+  const endDay = String(Number(endDate.slice(-2)));
+  return startMonth === endDate.slice(0, 7)
+    ? `${formatShortDate(startDate)}–${endDay}`
+    : `${formatShortDate(startDate)}–${formatShortDate(endDate)}`;
 }
 
 function formatDateRange(startDate: string, endDate: string) {

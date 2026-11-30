@@ -27,7 +27,7 @@ export type SalesReportSummary = {
   };
   unpaidCount: number;
   peakHour: { hour: number; count: number } | null;
-  dailySales: { date: string; total: number }[];
+  dailySales: { date: string; total: number; orderCount?: number }[];
   rankedItems: { name: string; quantity: number }[];
   rankedAddons: { name: string; quantity: number }[];
   recentOrders: {
