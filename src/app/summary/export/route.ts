@@ -47,7 +47,7 @@ export async function GET(request: Request) {
     if (!currentResult.data || !previousResult.data) throw new Error("The sales summary was empty.");
     const report = currentResult.data as unknown as SalesReportSummary;
     const previousReport = previousResult.data as unknown as SalesReportSummary;
-    const pdf = buildSalesReport(startDate, endDate, report, previousReport.salesCentavos, comparison.label, startingCashCentavos);
+    const pdf = buildSalesReport(startDate, endDate, report, previousReport, comparison.label, startingCashCentavos);
     return new Response(pdf, {
       headers: {
         "Content-Type": "application/pdf",
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
   }
 }
 
-function buildSalesReport(startDate: string, endDate: string, report: SalesReportSummary, previousSalesCentavos: number, comparisonLabel: string, startingCashCentavos: number | null) {
+function buildSalesReport(startDate: string, endDate: string, report: SalesReportSummary, previousReport: SalesReportSummary, comparisonLabel: string, startingCashCentavos: number | null) {
   const { salesOrderCount, cancelledCount, salesCentavos, averageCentavos, paymentTotals, collections, rankedItems, rankedAddons } = report;
   const openOrders = report.statusCounts.new + report.statusCounts.ready;
   let page: PdfPage = { commands: [] };
@@ -87,14 +87,13 @@ function buildSalesReport(startDate: string, endDate: string, report: SalesRepor
     text(page, value, metricX[index], 148, 17, true, index === 0 ? "green" : "dark");
   });
   wrapText(page, "Order sales include non-cancelled orders, including orders still being prepared.", LEFT, 168, RIGHT - LEFT, 8, 10, "muted");
-  wrapText(page, formatComparison(salesCentavos, previousSalesCentavos, comparisonLabel), LEFT, 180, RIGHT - LEFT, 7.5, 9, "green");
   const openOrderNote = openOrders > 0
     ? `${openOrders} ${openOrders === 1 ? "order is" : "orders are"} still open (preparing or ready); sales may change when they are completed or cancelled.`
     : "No orders are still open for this period; order sales are final.";
-  wrapText(page, openOrderNote, LEFT, 191, RIGHT - LEFT, 8, 10, openOrders > 0 ? "muted" : "green");
-  rule(page, 207);
+  wrapText(page, openOrderNote, LEFT, 180, RIGHT - LEFT, 8, 10, openOrders > 0 ? "muted" : "green");
+  rule(page, 196);
 
-  sectionTitle(page, "PAYMENTS", 230);
+  sectionTitle(page, "PAYMENTS", 219);
   const paymentRows = [
     `Cash: ${pesos(paymentTotals.cash)}`,
     `GCash: ${pesos(paymentTotals.e_wallet)}`,
@@ -104,10 +103,10 @@ function buildSalesReport(startDate: string, endDate: string, report: SalesRepor
   ];
   const paymentColumns = [LEFT, 300, 560];
   paymentRows.forEach((value, index) => {
-    text(page, value, paymentColumns[index % paymentColumns.length], 255 + Math.floor(index / paymentColumns.length) * 18, 9);
+    text(page, value, paymentColumns[index % paymentColumns.length], 244 + Math.floor(index / paymentColumns.length) * 18, 9);
   });
 
-  let nextSectionTop = 255 + Math.ceil(paymentRows.length / paymentColumns.length) * 18 + 12;
+  let nextSectionTop = 244 + Math.ceil(paymentRows.length / paymentColumns.length) * 18 + 12;
   const netCollections = collections.received - collections.returned;
   const collectionsDiffer = collections.returned > 0 || netCollections !== salesCentavos;
   if (collectionsDiffer) {
@@ -157,16 +156,25 @@ function buildSalesReport(startDate: string, endDate: string, report: SalesRepor
     text(page, "No items sold during this period.", LEFT, nextSectionTop + 44, 9, false, "muted");
   } else {
     rankedItems.forEach((item, index) => {
-      const y = nextSectionTop + 44 + index * 18;
+      const y = nextSectionTop + 40 + index * 14;
       text(page, `${index + 1}. ${item.name}`, LEFT, y, 9);
       text(page, `${item.quantity} sold`, LEFT + 330, y, 9, true, "green");
     });
   }
   rankedAddons.forEach((addon, index) => {
-    const y = nextSectionTop + 44 + index * 18;
+    const y = nextSectionTop + 40 + index * 14;
     text(page, addon.name, LEFT + 390, y, 9);
     text(page, `${addon.quantity} sold`, RIGHT - 70, y, 9, true, "green");
   });
+
+  const insights = buildInsights(report, previousReport, comparisonLabel);
+  if (insights.length > 0) {
+    const listRows = Math.max(rankedItems.length, rankedAddons.length, rankedItems.length === 0 ? 1 : 0);
+    const insightTop = nextSectionTop + 51 + listRows * 14;
+    rule(page, insightTop - 8, "light");
+    sectionTitle(page, "INSIGHTS", insightTop);
+    insights.forEach((insight, index) => wrapText(page, insight, LEFT, insightTop + 20 + index * 9, RIGHT - LEFT, 7.5, 9, "dark"));
+  }
 
   return serializePdf(pages);
 }
@@ -277,16 +285,63 @@ function getComparisonPeriod(startDate: string, endDate: string, today: string) 
   };
 }
 
-function formatComparison(current: number, previous: number, label: string) {
-  const difference = current - previous;
-  if (previous === 0) {
-    return current === 0
-      ? `${label}: no change (PHP 0.00)`
-      : `${label}: +${pesos(current)} (no sales in comparison period)`;
+function buildInsights(report: SalesReportSummary, previousReport: SalesReportSummary, comparisonLabel: string) {
+  const insights: string[] = [];
+  const warningParts: string[] = [];
+  const openOrders = report.statusCounts.new + report.statusCounts.ready;
+
+  if (report.cancelledCount > 0) warningParts.push(`${report.cancelledCount} cancelled order${report.cancelledCount === 1 ? "" : "s"}`);
+  if (report.unpaidCount > 0) warningParts.push(`${report.unpaidCount} order${report.unpaidCount === 1 ? "" : "s"} still unpaid`);
+  if (openOrders > 0) warningParts.push(`${openOrders} still open`);
+  if (report.collections.returned > 0) warningParts.push(`refunds ${pesos(report.collections.returned)}`);
+  if (warningParts.length > 0) insights.push(`Warnings: ${warningParts.join("; ")}.`);
+
+  const topSeller = report.rankedItems[0];
+  if (topSeller && topSeller.quantity >= 2) {
+    insights.push(`Top seller: ${topSeller.name}, ${topSeller.quantity} sold.`);
   }
-  const percent = difference === 0 ? "0.0%" : `${difference > 0 ? "+" : ""}${(difference / previous * 100).toFixed(1)}%`;
-  const amount = difference === 0 ? pesos(0) : `${difference > 0 ? "+" : "-"}${pesos(Math.abs(difference))}`;
-  return `${label}: ${amount} (${percent})`;
+
+  if (report.salesOrderCount >= 5 && previousReport.salesOrderCount >= 5) {
+    const difference = report.salesCentavos - previousReport.salesCentavos;
+    const period = comparisonLabel === "vs. yesterday"
+      ? "yesterday"
+      : comparisonLabel.startsWith("vs. last ")
+        ? comparisonLabel.slice(4)
+        : "the previous period";
+    const comparison = difference === 0
+      ? `Sales matched ${period} at ${pesos(report.salesCentavos)}.`
+      : `Sales were ${pesos(Math.abs(difference))} ${difference > 0 ? "higher" : "lower"} than ${period}.`;
+    insights.push(comparison);
+  }
+
+  if (report.salesOrderCount >= 3 && report.salesCentavos > 0) {
+    const paymentLeaders = [
+      { name: "Cash", amount: report.paymentTotals.cash },
+      { name: "GCash", amount: report.paymentTotals.e_wallet },
+      { name: "Card", amount: report.paymentTotals.card },
+    ].filter((method) => method.amount > 0).sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
+    const leader = paymentLeaders[0];
+    if (leader) {
+      const share = Math.round(leader.amount / report.salesCentavos * 100);
+      insights.push(`Payment mix: ${leader.name} led with ${share}% of sales (${pesos(leader.amount)} of ${pesos(report.salesCentavos)}).`);
+    }
+  }
+
+  if (report.salesOrderCount >= 5 && report.peakHour && report.peakHour.count >= 2) {
+    insights.push(`Busiest hour: ${hourRange(report.peakHour.hour)} (${report.peakHour.count} orders).`);
+  }
+
+  return insights.slice(0, 4);
+}
+
+function hourRange(hour: number) {
+  const nextHour = (hour + 1) % 24;
+  const twelveHour = (value: number) => value % 12 || 12;
+  const startPeriod = hour < 12 ? "AM" : "PM";
+  const endPeriod = nextHour < 12 ? "AM" : "PM";
+  return startPeriod === endPeriod
+    ? `${twelveHour(hour)}–${twelveHour(nextHour)} ${startPeriod}`
+    : `${twelveHour(hour)} ${startPeriod}–${twelveHour(nextHour)} ${endPeriod}`;
 }
 
 function parseStartingCash(value: string | null) {
