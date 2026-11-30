@@ -17,7 +17,7 @@ import type { StaffRole } from "@/lib/auth";
 import type { Tables } from "@/types/database";
 
 type KitchenOrder = Pick<Tables<"orders">, "revision" | "payment_method" | "id" | "order_number" | "status" | "created_at" | "customer_name" | "order_type" | "total_centavos">
-  & { order_items: Pick<Tables<"order_items">, "id" | "item_name" | "unit_price_centavos" | "quantity" | "note">[] };
+  & { order_items: Pick<Tables<"order_items">, "id" | "menu_item_id" | "item_name" | "unit_price_centavos" | "quantity" | "note">[] };
 type MenuOption = Pick<Tables<"menu_items">, "id" | "name" | "category" | "price_centavos">;
 
 type KitchenSearchParams = Promise<{ view?: string | string[] }>;
@@ -38,7 +38,7 @@ async function AuthorizedKitchenPage({ searchParams }: { searchParams: KitchenSe
     const supabase = await createClient();
     const [ordersResult, menuResult] = await Promise.all([
       readAllPages((from, to) => supabase.from("orders")
-        .select("revision, payment_method, id, order_number, status, created_at, customer_name, order_type, total_centavos, order_items(id, item_name, unit_price_centavos, quantity, note)")
+        .select("revision, payment_method, id, order_number, status, created_at, customer_name, order_type, total_centavos, order_items(id, menu_item_id, item_name, unit_price_centavos, quantity, note)")
         .or(`status.in.(new,ready),order_date.eq.${today}`)
         .neq("status", "cancelled")
         .order("created_at", { ascending: false })

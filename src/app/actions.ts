@@ -115,6 +115,86 @@ export async function createOrder(
   }
 }
 
+export async function duplicateCompletedOrder(
+  orderId: string,
+  requestId: string,
+): Promise<{ ok: true; orderNumber: number } | { ok: false; error: string }> {
+  await requireStaffRole(["owner"]);
+  if (!UUID_PATTERN.test(orderId)) return { ok: false, error: "Invalid order." };
+  if (!UUID_PATTERN.test(requestId)) return { ok: false, error: "This duplicate could not be safely retried. Try again." };
+
+  try {
+    const supabase = await createClient();
+    const [orderResult, menuResult] = await Promise.all([
+      supabase.from("orders")
+        .select("id, status, customer_name, order_type, payment_method, order_items(menu_item_id, item_name, quantity, note)")
+        .eq("id", orderId)
+        .maybeSingle(),
+      supabase.from("menu_items")
+        .select("id, name, category")
+        .eq("is_active", true),
+    ]);
+    if (orderResult.error) return { ok: false, error: orderResult.error.message };
+    if (menuResult.error) return { ok: false, error: menuResult.error.message };
+
+    const order = orderResult.data;
+    if (!order) return { ok: false, error: "Order was not found." };
+    if (order.status !== "completed") return { ok: false, error: "Only completed orders can be reopened." };
+    if (order.payment_method !== "cash" && order.payment_method !== "e_wallet") {
+      return { ok: false, error: "This order has no supported payment method to copy. Create a new order from the menu instead." };
+    }
+    if (order.order_type && order.order_type !== "dine_in" && order.order_type !== "takeaway") {
+      return { ok: false, error: "This order has an unsupported order type and cannot be copied." };
+    }
+    if (order.order_items.length === 0) return { ok: false, error: "This order has no items to copy." };
+
+    const menuItems = menuResult.data ?? [];
+    const duplicateItems: OrderItemInput[] = [];
+    for (const line of order.order_items) {
+      const menuItem = menuItems.find((item) => item.id === line.menu_item_id && item.category !== "Add-ons");
+      if (!menuItem) {
+        return { ok: false, error: `“${line.item_name}” is no longer available, so this order cannot be copied.` };
+      }
+
+      let addonIds: string[] = [];
+      const addonPrefix = `${menuItem.name} + `;
+      if (line.item_name !== menuItem.name && line.item_name.startsWith(addonPrefix)) {
+        const addonNames = line.item_name.slice(addonPrefix.length).split(",").map((name) => name.trim()).filter(Boolean);
+        const matchingAddons = addonNames.map((name) => menuItems.find((item) => item.category === "Add-ons" && item.name === name));
+        if (addonNames.length === 0 || matchingAddons.some((addon) => !addon)) {
+          return { ok: false, error: `An add-on from “${line.item_name}” is no longer available, so this order cannot be copied.` };
+        }
+        addonIds = matchingAddons.map((addon) => addon!.id);
+      } else if (line.item_name !== menuItem.name) {
+        return { ok: false, error: `“${line.item_name}” has changed on the menu, so this order cannot be copied safely.` };
+      }
+
+      duplicateItems.push({
+        menu_item_id: menuItem.id,
+        quantity: line.quantity,
+        note: line.note ?? "",
+        addon_ids: addonIds,
+      });
+    }
+
+    const result = await createOrder(
+      duplicateItems,
+      order.customer_name ?? "",
+      order.order_type === "dine_in" ? "dine_in" : "takeaway",
+      order.payment_method,
+      requestId,
+    );
+    if (!result.ok) return result;
+
+    revalidatePath("/kitchen");
+    revalidatePath("/summary");
+    revalidatePath("/dashboard");
+    return { ok: true, orderNumber: result.orderNumber };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Unable to copy this order." };
+  }
+}
+
 export async function cancelPaidOrder(
   orderId: string,
   reason: string,
@@ -218,11 +298,11 @@ export async function editActiveOrder(
 
 export async function transitionOrder(
   orderId: string,
-  nextStatus: "ready" | "completed" | "new",
+  nextStatus: "ready" | "completed",
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireStaffRole();
   if (!UUID_PATTERN.test(orderId)) return { ok: false, error: "Invalid order." };
-  if (nextStatus !== "ready" && nextStatus !== "completed" && nextStatus !== "new") {
+  if (nextStatus !== "ready" && nextStatus !== "completed") {
     return { ok: false, error: "Unsupported order status." };
   }
 
