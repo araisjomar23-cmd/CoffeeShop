@@ -65,7 +65,7 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
     const supabase = await createClient();
     const requestStartedAt = performance.now();
     const [reportResult, ordersResult] = await Promise.all([
-      supabase.rpc("get_sales_report_summary", { p_from: date, p_to: date }),
+      supabase.rpc("get_sales_report_summary_v2", { p_from: date, p_to: date }),
       supabase.from("orders")
         .select("id, order_date, order_number, customer_name, status, total_centavos, created_at, order_type, payment_method, cash_received_centavos, change_centavos, cancellation_reason, order_items(item_name, quantity, note)")
         .eq("order_date", date)
@@ -104,7 +104,7 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
     );
   }
 
-  const { salesCentavos, averageCentavos, paymentTotals, unrecordedCount, rankedItems, collections } = report;
+  const { salesCentavos, averageCentavos, paymentTotals, unrecordedCount, rankedItems, rankedAddons, collections } = report;
 
   const paymentTotal = paymentTotals.cash + paymentTotals.e_wallet + paymentTotals.card + paymentTotals.unrecorded;
   return (
@@ -113,7 +113,11 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
         <div><p className={styles.eyebrow}>{date === today ? "Today's sales" : "Sales for"}</p><h2 className={styles.dateTitle}>{dateLabel}</h2></div>
         <div className={styles.dateActions}>
           <SalesDatePicker date={date} today={today} />
-          <a href={`/summary/export?date=${date}`} className={styles.download}><Icon name="download" />Download PDF</a>
+          <form action="/summary/export" method="get" className={styles.downloadForm}>
+            <input type="hidden" name="date" value={date} />
+            <label className={styles.startingCash}>Starting cash <span>(optional)</span><input type="number" name="startingCash" min="0" step="0.01" inputMode="decimal" placeholder="PHP" aria-label="Starting cash in pesos for the cash drawer check" /></label>
+            <button className={styles.download}><Icon name="download" />Download PDF</button>
+          </form>
         </div>
       </section>
       <section aria-label="Sales statistics" className={styles.stats}>
@@ -158,6 +162,7 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
         {rankedItems.length === 0 ? <p className={styles.empty}>No items sold.</p> : <ol className={styles.topItems}>
             {rankedItems.map((item, index) => <li key={item.name}><span>{index + 1}. {item.name}</span><strong>{item.quantity}</strong></li>)}
           </ol>}
+          {rankedAddons.length > 0 && <div className={styles.addonList}><h3>Add-ons sold</h3><ol className={styles.topItems}>{rankedAddons.map((addon) => <li key={addon.name}><span>{addon.name}</span><strong>{addon.quantity}</strong></li>)}</ol></div>}
         </section>
       </div>
       <section aria-labelledby="orders-heading" className={`${styles.panel} ${styles.orders}`}>
@@ -186,6 +191,7 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
         <form action="/summary/export" method="get" className={styles.rangeForm}>
           <label>From<input type="date" name="startDate" required defaultValue={date} max={today} /></label>
           <label>To<input type="date" name="endDate" required defaultValue={date} max={today} /></label>
+          <label>Starting cash (optional)<input type="number" name="startingCash" min="0" step="0.01" inputMode="decimal" placeholder="PHP" /></label>
           <button className={styles.download}><Icon name="download" />Download range PDF</button>
         </form>
         <p className={styles.eyebrow}>Download sales and order details for up to one year.</p>

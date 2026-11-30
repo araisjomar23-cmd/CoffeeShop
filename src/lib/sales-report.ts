@@ -27,6 +27,7 @@ export type SalesReportSummary = {
   };
   dailySales: { date: string; total: number }[];
   rankedItems: { name: string; quantity: number }[];
+  rankedAddons: { name: string; quantity: number }[];
   recentOrders: {
     id: string;
     order_date: string;

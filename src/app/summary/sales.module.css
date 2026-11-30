@@ -4,10 +4,14 @@
 .eyebrow { color: var(--muted); font-size: 14px; }
 .dateTitle { font-size: 28px; font-weight: 650; line-height: 1.2; margin-top: 3px; letter-spacing: -.6px; }
 .dateActions { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.dateActions input { width: 144px; min-height: 40px; border: 1px solid #e1dacd; border-radius: 9px; padding: 0 10px; background: var(--counter); font-size: 14px; }
+.dateActions > input { width: 144px; min-height: 40px; border: 1px solid #e1dacd; border-radius: 9px; padding: 0 10px; background: var(--counter); font-size: 14px; }
 .dateArrow { display: inline-flex; justify-content: center; align-items: center; min-width: 40px; min-height: 40px; background: var(--counter); border: 1px solid #e1dacd; border-radius: 9px; }
 .dateArrow[aria-disabled] { color: #849087; background: #eee9df; }
 .download { gap: 8px; display: inline-flex; justify-content: center; align-items: center; min-height: 40px; background: var(--pistachio); color: white; border-radius: 9px; padding: 0 14px; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.downloadForm { display: flex; align-items: end; gap: 8px; }
+.startingCash { display: grid; gap: 2px; color: var(--muted); font-size: 11px; line-height: 1.2; white-space: nowrap; }
+.startingCash span { font-size: 10px; }
+.startingCash input { width: 104px; min-height: 40px; border: 1px solid #e1dacd; border-radius: 9px; padding: 0 8px; background: var(--counter); font-size: 14px; }
 .stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin-bottom: 18px; }
 .stat { border: 1px solid #e9e2d7; min-width: 0; background: var(--counter); border-radius: 15px; padding: 20px; min-height: 140px; }
 .stat > p { font-size: 14px; color: var(--muted); }
@@ -37,6 +41,8 @@
 .topItems { margin-top: 12px; display: grid; gap: 10px; font-size: 14px; }
 .topItems li { display: flex; justify-content: space-between; gap: 16px; }
 .topItems strong { font-weight: 500; }
+.addonList { margin-top: 18px; padding-top: 14px; border-top: 1px solid #f0f2ee; }
+.addonList h3 { font-size: 14px; font-weight: 650; }
 .orders { margin-bottom: 14px; }
 .orderPagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f2ee; font-size: 14px; }
 .orderPagination a { display: inline-flex; min-height: 40px; align-items: center; border: 1px solid #e1dacd; border-radius: 9px; padding: 0 12px; color: var(--pistachio); font-weight: 650; }
@@ -57,7 +63,8 @@
 .completedBadge { background: #f1eee9; color: #5b5148; }
 .cancelledBadge { background: #f8dfd5; color: #a84520; }
 .rangeExport { padding: 13px 20px; font-size: 14px; color: var(--muted); }
-.rangeForm { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 12px; align-items: end; margin: 16px 0; }
+.rangeForm { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; align-items: end; margin: 16px 0; }
+.rangeForm button { grid-column: 1 / -1; justify-self: start; }
 .rangeForm label { min-width: 0; }
 .rangeForm input { display: block; width: 100%; border: 1px solid #e1dacd; border-radius: 8px; min-height: 40px; padding: 8px; margin-top: 5px; }
 .empty { margin-top: 18px; font-size: 14px; color: var(--muted); }
@@ -73,7 +80,9 @@
   .toolbar { flex-wrap: wrap; gap: 14px; }
   .dateTitle { font-size: 25px; }
   .dateActions { width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto; }
-  .dateActions input { width: 100%; min-height: 44px; font-size: 16px; }
+  .dateActions > input { width: 100%; min-height: 44px; font-size: 16px; }
+  .downloadForm { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0,1fr) auto; }
+  .startingCash input { width: 100%; min-height: 44px; font-size: 16px; }
   .dateArrow, .download { min-height: 44px; }
   .stat { min-height: 125px; padding: 17px; }
   .featured > strong { font-size: clamp(24px, 5.5vw, 30px); }

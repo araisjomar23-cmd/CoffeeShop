@@ -44,7 +44,7 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
   try {
     const supabase = await createClient();
     const requestStartedAt = performance.now();
-    const { data, error } = await supabase.rpc("get_sales_report_summary", { p_from: startDate, p_to: endDate });
+    const { data, error } = await supabase.rpc("get_sales_report_summary_v2", { p_from: startDate, p_to: endDate });
     if (error) throw error;
     if (!data) throw new Error("The report summary was empty.");
     report = data as unknown as SalesReportSummary;

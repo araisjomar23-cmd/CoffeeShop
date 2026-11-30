@@ -13,6 +13,11 @@ export async function GET(request: Request) {
   const requestedDate = params.get("date");
   const requestedStart = params.get("startDate");
   const requestedEnd = params.get("endDate");
+  const startingCashValue = params.get("startingCash");
+  const startingCashCentavos = parseStartingCash(startingCashValue);
+  if (startingCashValue?.trim() && startingCashCentavos === null) {
+    return new Response("Enter starting cash as a valid peso amount.", { status: 400 });
+  }
   let startDate: string;
   let endDate: string;
 
@@ -32,11 +37,17 @@ export async function GET(request: Request) {
 
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.rpc("get_sales_report_summary", { p_from: startDate, p_to: endDate });
-    if (error) throw error;
-    if (!data) throw new Error("The sales summary was empty.");
-    const report = data as unknown as SalesReportSummary;
-    const pdf = buildSalesReport(startDate, endDate, report);
+    const comparison = getComparisonPeriod(startDate, endDate, manilaToday());
+    const [currentResult, previousResult] = await Promise.all([
+      supabase.rpc("get_sales_report_summary_v2", { p_from: startDate, p_to: endDate }),
+      supabase.rpc("get_sales_report_summary_v2", { p_from: comparison.startDate, p_to: comparison.endDate }),
+    ]);
+    if (currentResult.error) throw currentResult.error;
+    if (previousResult.error) throw previousResult.error;
+    if (!currentResult.data || !previousResult.data) throw new Error("The sales summary was empty.");
+    const report = currentResult.data as unknown as SalesReportSummary;
+    const previousReport = previousResult.data as unknown as SalesReportSummary;
+    const pdf = buildSalesReport(startDate, endDate, report, previousReport.salesCentavos, comparison.label, startingCashCentavos);
     return new Response(pdf, {
       headers: {
         "Content-Type": "application/pdf",
@@ -52,12 +63,13 @@ export async function GET(request: Request) {
   }
 }
 
-function buildSalesReport(startDate: string, endDate: string, report: SalesReportSummary) {
-  const { salesOrderCount, cancelledCount, salesCentavos, averageCentavos, paymentTotals, collections, rankedItems } = report;
+function buildSalesReport(startDate: string, endDate: string, report: SalesReportSummary, previousSalesCentavos: number, comparisonLabel: string, startingCashCentavos: number | null) {
+  const { salesOrderCount, cancelledCount, salesCentavos, averageCentavos, paymentTotals, collections, rankedItems, rankedAddons } = report;
+  const openOrders = report.statusCounts.new + report.statusCounts.ready;
   let page: PdfPage = { commands: [] };
   const pages: PdfPage[] = [page];
 
-  text(page, "COFFEE SHOP  |  SALES REPORT", LEFT, 42, 20, true);
+  text(page, "MariTea's  |  SALES REPORT", LEFT, 42, 20, true);
   text(page, `Reporting period: ${dateRangeLabel(startDate, endDate)}`, LEFT, 65, 10);
   text(page, `Generated: ${dateTimeLabel(new Date().toISOString())}`, 610, 65, 9);
   rule(page, 77);
@@ -75,9 +87,14 @@ function buildSalesReport(startDate: string, endDate: string, report: SalesRepor
     text(page, value, metricX[index], 148, 17, true, index === 0 ? "green" : "dark");
   });
   wrapText(page, "Order sales include non-cancelled orders, including orders still being prepared.", LEFT, 168, RIGHT - LEFT, 8, 10, "muted");
-  rule(page, 187);
+  wrapText(page, formatComparison(salesCentavos, previousSalesCentavos, comparisonLabel), LEFT, 180, RIGHT - LEFT, 7.5, 9, "green");
+  const openOrderNote = openOrders > 0
+    ? `${openOrders} ${openOrders === 1 ? "order is" : "orders are"} still open (preparing or ready); sales may change when they are completed or cancelled.`
+    : "No orders are still open for this period; order sales are final.";
+  wrapText(page, openOrderNote, LEFT, 191, RIGHT - LEFT, 8, 10, openOrders > 0 ? "muted" : "green");
+  rule(page, 207);
 
-  sectionTitle(page, "PAYMENTS", 210);
+  sectionTitle(page, "PAYMENTS", 230);
   const paymentRows = [
     `Cash: ${pesos(paymentTotals.cash)}`,
     `GCash: ${pesos(paymentTotals.e_wallet)}`,
@@ -87,10 +104,10 @@ function buildSalesReport(startDate: string, endDate: string, report: SalesRepor
   ];
   const paymentColumns = [LEFT, 300, 560];
   paymentRows.forEach((value, index) => {
-    text(page, value, paymentColumns[index % paymentColumns.length], 235 + Math.floor(index / paymentColumns.length) * 18, 9);
+    text(page, value, paymentColumns[index % paymentColumns.length], 255 + Math.floor(index / paymentColumns.length) * 18, 9);
   });
 
-  let nextSectionTop = 235 + Math.ceil(paymentRows.length / paymentColumns.length) * 18 + 12;
+  let nextSectionTop = 255 + Math.ceil(paymentRows.length / paymentColumns.length) * 18 + 12;
   const netCollections = collections.received - collections.returned;
   const collectionsDiffer = collections.returned > 0 || netCollections !== salesCentavos;
   if (collectionsDiffer) {
@@ -119,8 +136,23 @@ function buildSalesReport(startDate: string, endDate: string, report: SalesRepor
     ) + 6;
   }
 
+  if (startingCashCentavos !== null) {
+    sectionTitle(page, "CASH DRAWER CHECK", nextSectionTop);
+    wrapText(
+      page,
+      `Starting cash ${pesos(startingCashCentavos)} + net cash ${pesos(collections.cash)} = expected cash in drawer ${pesos(startingCashCentavos + collections.cash)}`,
+      LEFT,
+      nextSectionTop + 22,
+      RIGHT - LEFT,
+      8.5,
+      10,
+    );
+    nextSectionTop += 42;
+  }
+
   rule(page, nextSectionTop);
   sectionTitle(page, "TOP ITEMS", nextSectionTop + 22);
+  if (rankedAddons.length > 0) text(page, "ADD-ONS SOLD", LEFT + 390, nextSectionTop + 22, 11, true);
   if (!rankedItems.length) {
     text(page, "No items sold during this period.", LEFT, nextSectionTop + 44, 9, false, "muted");
   } else {
@@ -130,6 +162,11 @@ function buildSalesReport(startDate: string, endDate: string, report: SalesRepor
       text(page, `${item.quantity} sold`, LEFT + 330, y, 9, true, "green");
     });
   }
+  rankedAddons.forEach((addon, index) => {
+    const y = nextSectionTop + 44 + index * 18;
+    text(page, addon.name, LEFT + 390, y, 9);
+    text(page, `${addon.quantity} sold`, RIGHT - 70, y, 9, true, "green");
+  });
 
   return serializePdf(pages);
 }
@@ -217,6 +254,52 @@ function dateLabel(value: string) {
 
 function dateTimeLabel(value: string) {
   return new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", day: "2-digit", hour: "numeric", minute: "2-digit" }).format(new Date(value));
+}
+
+function getComparisonPeriod(startDate: string, endDate: string, today: string) {
+  if (startDate === endDate) {
+    if (startDate === today) {
+      const previousDate = shiftDate(startDate, -1);
+      return { startDate: previousDate, endDate: previousDate, label: "vs. yesterday" };
+    }
+    const previousDate = shiftDate(startDate, -7);
+    const weekday = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", weekday: "long" }).format(new Date(`${startDate}T12:00:00+08:00`));
+    return { startDate: previousDate, endDate: previousDate, label: `vs. last ${weekday}` };
+  }
+
+  const dayCount = daysBetween(startDate, endDate) + 1;
+  const previousEnd = shiftDate(startDate, -1);
+  const previousStart = shiftDate(previousEnd, -(dayCount - 1));
+  return {
+    startDate: previousStart,
+    endDate: previousEnd,
+    label: `vs. previous period (${dateRangeLabel(previousStart, previousEnd)})`,
+  };
+}
+
+function formatComparison(current: number, previous: number, label: string) {
+  const difference = current - previous;
+  if (previous === 0) {
+    return current === 0
+      ? `${label}: no change (PHP 0.00)`
+      : `${label}: +${pesos(current)} (no sales in comparison period)`;
+  }
+  const percent = difference === 0 ? "0.0%" : `${difference > 0 ? "+" : ""}${(difference / previous * 100).toFixed(1)}%`;
+  const amount = difference === 0 ? pesos(0) : `${difference > 0 ? "+" : "-"}${pesos(Math.abs(difference))}`;
+  return `${label}: ${amount} (${percent})`;
+}
+
+function parseStartingCash(value: string | null) {
+  if (!value?.trim()) return null;
+  if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(value)) return null;
+  const cents = Math.round(Number(value) * 100);
+  return Number.isSafeInteger(cents) && cents <= 2_147_483_647 ? cents : null;
+}
+
+function shiftDate(value: string, amount: number) {
+  const date = new Date(`${value}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + amount);
+  return date.toISOString().slice(0, 10);
 }
 
 function isRealDate(value: string) {
