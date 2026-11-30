@@ -3,22 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { requireStaffRole } from "@/lib/auth";
 
 type ExportOrder = {
-  order_date: string;
-  order_number: number;
-  customer_name: string | null;
   status: string;
   total_centavos: number;
-  created_at: string;
-  order_type: string | null;
   payment_method: string | null;
-  cash_received_centavos: number | null;
-  change_centavos: number | null;
-  cancellation_reason: string | null;
   order_items: {
     item_name: string;
-    unit_price_centavos: number;
     quantity: number;
-    note: string | null;
   }[];
 };
 
@@ -58,7 +48,7 @@ export async function GET(request: Request) {
     for (let offset = 0; ; offset += 500) {
       const { data, error } = await supabase
         .from("orders")
-        .select("order_date, order_number, customer_name, status, total_centavos, created_at, order_type, payment_method, cash_received_centavos, change_centavos, cancellation_reason, order_items(item_name, unit_price_centavos, quantity, note)")
+        .select("status, total_centavos, payment_method, order_items(item_name, quantity)")
         .gte("order_date", startDate)
         .lte("order_date", endDate)
         .order("created_at", { ascending: true })
@@ -106,7 +96,7 @@ export async function GET(request: Request) {
 }
 
 function buildSalesReport(startDate: string, endDate: string, orders: ExportOrder[], payments: PaymentEvent[]) {
-  const { salesOrders, cancelledOrders, salesCentavos, averageCentavos, paymentTotals: orderPayments, rankedItems } = summarizeSales(orders, 8);
+  const { salesOrders, cancelledOrders, salesCentavos, averageCentavos, paymentTotals: orderPayments } = summarizeSales(orders, 0);
   const collections = summarizeCollections(payments);
   let page: PdfPage = { commands: [] };
   const pages: PdfPage[] = [page];
@@ -147,65 +137,7 @@ function buildSalesReport(startDate: string, endDate: string, orders: ExportOrde
   text(page, "Collections use recorded payment events and can differ from order sales. Some older cancelled-order refunds cannot be verified.", 430, 330, 7.5, false, "muted");
   rule(page, 345);
 
-  sectionTitle(page, "TOP ITEMS", 368);
-  if (!rankedItems.length) {
-    text(page, "No items sold during this period.", LEFT, 392, 9, false, "muted");
-  } else {
-    rankedItems.forEach(({ name, quantity }, index) => {
-      const column = index < 4 ? 0 : 1;
-      const row = index % 4;
-      const x = column === 0 ? LEFT : 430;
-      const y = 392 + row * 20;
-      text(page, `${index + 1}. ${truncate(name, 52)}`, x, y, 9);
-      text(page, `${quantity} sold`, x + 330, y, 9, true, "green");
-    });
-  }
-  rule(page, 490);
-  sectionTitle(page, `ORDER DETAILS  (${orders.length})`, 513);
-  text(page, orders.length ? "Each entry shows the order status, payment method, amount, and items." : "No orders were recorded during this period.", LEFT, 532, 8, false, "muted");
-
-  if (orders.length) {
-    page = newDetailPage(pages, startDate, endDate);
-    let y = 134;
-    for (const order of orders) {
-      const detailLines = orderDetailLines(order);
-      for (let index = 0; index < detailLines.length; index++) {
-        if (y + 13 > 550) {
-          page = newDetailPage(pages, startDate, endDate);
-          y = 134;
-        }
-        text(page, detailLines[index], LEFT, y, index === 0 ? 9 : 8, index === 0, index === 0 ? "dark" : "muted");
-        y += 13;
-      }
-      if (y + 12 <= 550) rule(page, y - 5, "light");
-      y += 12;
-    }
-  }
-
   return serializePdf(pages);
-}
-
-function newDetailPage(pages: PdfPage[], startDate: string, endDate: string) {
-  const page = { commands: [] };
-  pages.push(page);
-  text(page, "ORDER DETAILS", LEFT, 42, 18, true);
-  text(page, dateRangeLabel(startDate, endDate), LEFT, 63, 9, false, "muted");
-  rule(page, 78);
-  text(page, "Orders are listed in chronological order. Cancelled orders show zero sales and their original amount.", LEFT, 101, 8, false, "muted");
-  rule(page, 115, "light");
-  return page;
-}
-
-function orderDetailLines(order: ExportOrder) {
-  const items = order.order_items.length
-    ? order.order_items.map((item) => `${item.quantity}x ${item.item_name}${item.note ? ` (${item.note})` : ""}`).join("; ")
-    : "No item details";
-  const first = `#${order.order_number}  |  ${dateTimeLabel(order.created_at)}  |  ${order.customer_name?.trim() || "No name"}  |  ${order.order_type?.replace("_", " ") || "Legacy order"}`;
-  const second = `${order.status.toUpperCase()}  |  ${paymentMethodLabel(order.payment_method)}  |  Total: ${pesos(order.status === "cancelled" ? 0 : order.total_centavos)}${order.status === "cancelled" ? `  |  Original: ${pesos(order.total_centavos)}` : ""}`;
-  const itemText = `Items: ${items}`;
-  const lines = [first, second, ...wrap(itemText, 132)];
-  if (order.cancellation_reason) lines.push(...wrap(`Cancellation reason: ${order.cancellation_reason}`, 132));
-  return lines;
 }
 
 function serializePdf(pages: PdfPage[]) {
@@ -258,35 +190,8 @@ function pdfString(value: string) {
   return safe.replaceAll("\\", "\\\\").replaceAll("(", "\\(").replaceAll(")", "\\)");
 }
 
-function wrap(value: string, maxLength: number) {
-  const words = value.split(/\s+/);
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    if ((line ? line.length + 1 : 0) + word.length > maxLength) {
-      if (line) lines.push(line);
-      line = word.length > maxLength ? `${word.slice(0, maxLength - 3)}...` : word;
-    } else {
-      line += `${line ? " " : ""}${word}`;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
-function truncate(value: string, maxLength: number) {
-  return value.length > maxLength ? `${value.slice(0, maxLength - 3)}...` : value;
-}
-
 function pesos(centavos: number) {
   return `PHP ${new Intl.NumberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(centavos / 100)}`;
-}
-
-function paymentMethodLabel(method: string | null) {
-  if (method === "e_wallet") return "GCash";
-  if (method === "cash") return "Cash";
-  if (method === "card") return "Card";
-  return "Not recorded";
 }
 
 function dateRangeLabel(startDate: string, endDate: string) {
