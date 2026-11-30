@@ -65,7 +65,6 @@ export async function GET(request: Request) {
 
 function buildSalesReport(startDate: string, endDate: string, report: SalesReportSummary, previousReport: SalesReportSummary, comparisonLabel: string, startingCashCentavos: number | null) {
   const { salesOrderCount, cancelledCount, salesCentavos, averageCentavos, paymentTotals, collections, rankedItems, rankedAddons } = report;
-  const openOrders = report.statusCounts.new + report.statusCounts.ready;
   let page: PdfPage = { commands: [] };
   const pages: PdfPage[] = [page];
 
@@ -86,14 +85,9 @@ function buildSalesReport(startDate: string, endDate: string, report: SalesRepor
     text(page, label, metricX[index], 124, 8, true, "muted");
     text(page, value, metricX[index], 148, 17, true, index === 0 ? "green" : "dark");
   });
-  wrapText(page, "Order sales include non-cancelled orders, including orders still being prepared.", LEFT, 168, RIGHT - LEFT, 8, 10, "muted");
-  const openOrderNote = openOrders > 0
-    ? `${openOrders} ${openOrders === 1 ? "order is" : "orders are"} still open (preparing or ready); sales may change when they are completed or cancelled.`
-    : "No orders are still open for this period; order sales are final.";
-  wrapText(page, openOrderNote, LEFT, 180, RIGHT - LEFT, 8, 10, openOrders > 0 ? "muted" : "green");
-  rule(page, 196);
+  rule(page, 168);
 
-  sectionTitle(page, "PAYMENTS", 219);
+  sectionTitle(page, "PAYMENTS", 191);
   const paymentRows = [
     `Cash: ${pesos(paymentTotals.cash)}`,
     `GCash: ${pesos(paymentTotals.e_wallet)}`,
@@ -103,10 +97,10 @@ function buildSalesReport(startDate: string, endDate: string, report: SalesRepor
   ];
   const paymentColumns = [LEFT, 300, 560];
   paymentRows.forEach((value, index) => {
-    text(page, value, paymentColumns[index % paymentColumns.length], 244 + Math.floor(index / paymentColumns.length) * 18, 9);
+    text(page, value, paymentColumns[index % paymentColumns.length], 216 + Math.floor(index / paymentColumns.length) * 18, 9);
   });
 
-  let nextSectionTop = 244 + Math.ceil(paymentRows.length / paymentColumns.length) * 18 + 12;
+  let nextSectionTop = 216 + Math.ceil(paymentRows.length / paymentColumns.length) * 18 + 12;
   const netCollections = collections.received - collections.returned;
   const collectionsDiffer = collections.returned > 0 || netCollections !== salesCentavos;
   if (collectionsDiffer) {
