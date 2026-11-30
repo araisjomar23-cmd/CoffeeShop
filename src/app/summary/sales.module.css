@@ -9,7 +9,7 @@
 .dateArrow[aria-disabled] { color: #849087; background: #eee9df; }
 .download { gap: 8px; display: inline-flex; justify-content: center; align-items: center; min-height: 40px; background: var(--pistachio); color: white; border-radius: 9px; padding: 0 14px; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin-bottom: 18px; }
-.stat { border: 1px solid #e9e2d7; min-width: 0; background: var(--counter); border-radius: 15px; padding: 20px; min-height: 140px; }
+.stat { border: 1px solid #e9e2d7; min-width: 0; background: var(--counter); border-radius: 15px; padding: 20px; min-height: 140px; transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, filter 160ms ease; }
 .stat > p { font-size: 14px; color: var(--muted); }
 .stat > strong { display: block; font-size: 30px; line-height: 1.25; letter-spacing: -.8px; margin-top: 8px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .stat.featured { background: var(--pistachio); color: white; }
@@ -18,7 +18,7 @@
 .featured small { display: block; font-size: 14px; margin-top: 8px; }
 .cancelledValue { color: #ba430b; }
 .overview { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-bottom: 18px; align-items: start; }
-.panel { border: 1px solid #e9e2d7; background: var(--counter); border-radius: 15px; padding: 20px; }
+.panel { min-width: 0; border: 1px solid #e9e2d7; background: var(--counter); border-radius: 15px; padding: 20px; transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease; }
 .panel h2 { font-size: 16px; font-weight: 650; }
 .paymentBar { display: flex; height: 10px; background: #eee9df; border-radius: 4px; overflow: hidden; margin: 14px 0; }
 .paymentAmounts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
@@ -40,7 +40,7 @@
 .addonList { margin-top: 18px; padding-top: 14px; border-top: 1px solid #f0f2ee; }
 .addonList h3 { font-size: 14px; font-weight: 650; }
 .orders { margin-bottom: 14px; }
-.orderPagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f2ee; font-size: 14px; }
+.orderPagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f2ee; font-size: 14px; }
 .orderPagination a { display: inline-flex; min-height: 40px; align-items: center; border: 1px solid #e1dacd; border-radius: 9px; padding: 0 12px; color: var(--pistachio); font-weight: 650; }
 .orderPagination a:hover { background: #f6f3ed; }
 .orderPagination [aria-disabled="true"] { color: #9a9a92; }
@@ -64,6 +64,13 @@
 .rangeForm input { display: block; width: 100%; border: 1px solid #e1dacd; border-radius: 8px; min-height: 40px; padding: 8px; margin-top: 5px; }
 .empty { margin-top: 18px; font-size: 14px; color: var(--muted); }
 .page a:focus-visible, .page summary:focus-visible, .page button:focus-visible, .page input:focus-visible { outline: 2px solid #c77d27; outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .stat:not(.featured):hover, .panel:hover { transform: translateY(-2px); border-color: #d8cbb7; box-shadow: 0 8px 20px rgb(43 33 28 / 7%); }
+  .stat.featured:hover { transform: translateY(-2px); filter: brightness(1.04); box-shadow: 0 8px 20px rgb(43 33 28 / 12%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stat, .panel { transition: none; }
+}
 @media (max-width: 900px) {
   .stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .stat > strong { font-size: clamp(25px, 4vw, 34px); }
@@ -77,7 +84,7 @@
   .dateActions { width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto; }
   .dateActions > input { width: 100%; min-height: 44px; font-size: 16px; }
   .dateArrow, .download { min-height: 44px; }
-  .stat { min-height: 125px; padding: 17px; }
+  .stat { min-height: 120px; padding: 16px; }
   .featured > strong { font-size: clamp(24px, 5.5vw, 30px); }
   .overview { grid-template-columns: 1fr; }
   .orderSummary { grid-template-columns: minmax(0,1fr) minmax(80px,auto); gap: 8px 12px; padding: 12px 0; min-height: 44px; }
@@ -93,7 +100,7 @@
   .container { padding: 12px 14px 32px; }
   .dateActions { grid-template-columns: minmax(0,1fr) auto; }
   .stats { gap: 10px; }
-  .stat { padding: 14px; }
+  .stat { min-height: 112px; padding: 13px; }
   .stat > strong { font-size: clamp(22px, 6vw, 28px); }
   .stat small { font-size: 14px; line-height: 1.5; }
   .panelHeading { gap: 12px; }
