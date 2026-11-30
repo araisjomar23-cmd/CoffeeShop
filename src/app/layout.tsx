@@ -1,4 +1,6 @@
 import ConnectionNotice from "@/components/ConnectionNotice";
+import OfflineOrderSync from "@/components/OfflineOrderSync";
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Figtree, Young_Serif } from "next/font/google";
 import { SHOP_NAME } from "@/lib/shop";
@@ -31,7 +33,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${figtree.variable} ${youngSerif.variable} min-h-full font-sans antialiased`}>
-      <body className="flex min-h-full flex-col"><ConnectionNotice />{children}</body>
+      <body className="flex min-h-full flex-col"><ConnectionNotice /><Suspense fallback={null}><OfflineOrderSync /></Suspense>{children}</body>
     </html>
   );
 }

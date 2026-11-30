@@ -1,18 +1,6 @@
-import { summarizeCollections, summarizeSales } from "@/lib/sales-summary";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaffRole } from "@/lib/auth";
-
-type ExportOrder = {
-  status: string;
-  total_centavos: number;
-  payment_method: string | null;
-  order_items: {
-    item_name: string;
-    quantity: number;
-  }[];
-};
-
-type PaymentEvent = { amount_centavos: number; payment_method: string };
+import type { SalesReportSummary } from "@/lib/sales-report";
 type PdfPage = { commands: string[] };
 const PAGE_WIDTH = 842;
 const PAGE_HEIGHT = 595;
@@ -44,42 +32,11 @@ export async function GET(request: Request) {
 
   try {
     const supabase = await createClient();
-    const orders: ExportOrder[] = [];
-    for (let offset = 0; ; offset += 500) {
-      const { data, error } = await supabase
-        .from("orders")
-        .select("status, total_centavos, payment_method, order_items(item_name, quantity)")
-        .gte("order_date", startDate)
-        .lte("order_date", endDate)
-        .order("created_at", { ascending: true })
-        .order("id", { ascending: true })
-        .range(offset, offset + 499);
-      if (error) throw error;
-      const batch = (data ?? []) as ExportOrder[];
-      orders.push(...batch);
-      if (batch.length < 500) break;
-      if (orders.length >= 20000) throw new Error("Date range contains too many orders to export at once.");
-    }
-
-    const startTimestamp = `${startDate}T00:00:00+08:00`;
-    const endTimestamp = `${shiftDate(endDate, 1)}T00:00:00+08:00`;
-    const payments: PaymentEvent[] = [];
-    for (let offset = 0; ; offset += 500) {
-      const { data, error } = await supabase
-        .from("order_payment_events")
-        .select("amount_centavos, payment_method")
-        .gte("created_at", startTimestamp)
-        .lt("created_at", endTimestamp)
-        .order("id")
-        .range(offset, offset + 499);
-      if (error) throw error;
-      const batch = (data ?? []) as PaymentEvent[];
-      payments.push(...batch);
-      if (batch.length < 500) break;
-      if (payments.length >= 20000) throw new Error("Date range contains too many payment movements to export at once.");
-    }
-
-    const pdf = buildSalesReport(startDate, endDate, orders, payments);
+    const { data, error } = await supabase.rpc("get_sales_report_summary", { p_from: startDate, p_to: endDate });
+    if (error) throw error;
+    if (!data) throw new Error("The sales summary was empty.");
+    const report = data as unknown as SalesReportSummary;
+    const pdf = buildSalesReport(startDate, endDate, report);
     return new Response(pdf, {
       headers: {
         "Content-Type": "application/pdf",
@@ -95,9 +52,8 @@ export async function GET(request: Request) {
   }
 }
 
-function buildSalesReport(startDate: string, endDate: string, orders: ExportOrder[], payments: PaymentEvent[]) {
-  const { salesOrders, cancelledOrders, salesCentavos, averageCentavos, paymentTotals: orderPayments } = summarizeSales(orders, 0);
-  const collections = summarizeCollections(payments);
+function buildSalesReport(startDate: string, endDate: string, report: SalesReportSummary) {
+  const { salesOrderCount, cancelledCount, salesCentavos, averageCentavos, paymentTotals, collections, rankedItems } = report;
   let page: PdfPage = { commands: [] };
   const pages: PdfPage[] = [page];
 
@@ -109,35 +65,91 @@ function buildSalesReport(startDate: string, endDate: string, orders: ExportOrde
   sectionTitle(page, "SALES OVERVIEW", 101);
   const metrics = [
     ["ORDER SALES", pesos(salesCentavos)],
-    ["COMPLETED / ACTIVE ORDERS", String(salesOrders.length)],
+    ["ORDERS", String(salesOrderCount)],
     ["AVERAGE ORDER", averageCentavos === null ? "--" : pesos(averageCentavos)],
-    ["CANCELLED ORDERS", String(cancelledOrders.length)],
+    ["CANCELLED ORDERS", String(cancelledCount)],
   ];
   const metricX = [LEFT, 235, 430, 625];
   metrics.forEach(([label, value], index) => {
     text(page, label, metricX[index], 124, 8, true, "muted");
     text(page, value, metricX[index], 148, 17, true, index === 0 ? "green" : "dark");
   });
-  text(page, "Order sales include non-cancelled orders, including orders still being prepared.", LEFT, 168, 8, false, "muted");
-  rule(page, 182);
+  wrapText(page, "Order sales include non-cancelled orders, including orders still being prepared.", LEFT, 168, RIGHT - LEFT, 8, 10, "muted");
+  rule(page, 187);
 
-  sectionTitle(page, "PAYMENT SUMMARY", 205);
-  text(page, "ORDER SALES BY PAYMENT METHOD", LEFT, 229, 9, true);
-  text(page, `Cash: ${pesos(orderPayments.cash)}`, LEFT, 249, 9);
-  text(page, `GCash: ${pesos(orderPayments.e_wallet)}`, LEFT, 265, 9);
-  text(page, `Card: ${pesos(orderPayments.card)}`, LEFT, 281, 9);
-  text(page, `Method not recorded: ${pesos(orderPayments.unrecorded)}`, LEFT, 297, 9);
+  sectionTitle(page, "PAYMENTS", 210);
+  const paymentRows = [
+    `Cash: ${pesos(paymentTotals.cash)}`,
+    `GCash: ${pesos(paymentTotals.e_wallet)}`,
+    `Refunds: ${pesos(collections.returned)}`,
+    ...(paymentTotals.card > 0 ? [`Card: ${pesos(paymentTotals.card)}`] : []),
+    ...(paymentTotals.unrecorded > 0 ? [`Method not recorded: ${pesos(paymentTotals.unrecorded)}`] : []),
+  ];
+  const paymentColumns = [LEFT, 300, 560];
+  paymentRows.forEach((value, index) => {
+    text(page, value, paymentColumns[index % paymentColumns.length], 235 + Math.floor(index / paymentColumns.length) * 18, 9);
+  });
 
-  text(page, "RECORDED COLLECTIONS AND REFUNDS", 430, 229, 9, true);
-  text(page, `Money received: ${pesos(collections.received)}`, 430, 249, 9);
-  text(page, `Money returned: ${pesos(collections.returned)}`, 430, 265, 9);
-  text(page, `Net cash: ${pesos(collections.cash)}`, 430, 281, 9);
-  text(page, `Net GCash: ${pesos(collections.e_wallet)}`, 430, 297, 9);
-  text(page, `Net card: ${pesos(collections.card)}`, 430, 313, 9);
-  text(page, "Collections use recorded payment events and can differ from order sales. Some older cancelled-order refunds cannot be verified.", 430, 330, 7.5, false, "muted");
-  rule(page, 345);
+  let nextSectionTop = 235 + Math.ceil(paymentRows.length / paymentColumns.length) * 18 + 12;
+  const netCollections = collections.received - collections.returned;
+  const collectionsDiffer = collections.returned > 0 || netCollections !== salesCentavos;
+  if (collectionsDiffer) {
+    sectionTitle(page, "RECORDED COLLECTIONS AND REFUNDS", nextSectionTop);
+    const collectedRows = [
+      `Money received: ${pesos(collections.received)}`,
+      `Money returned: ${pesos(collections.returned)}`,
+      `Net collections: ${pesos(netCollections)}`,
+      `Net cash: ${pesos(collections.cash)}`,
+      `Net GCash: ${pesos(collections.e_wallet)}`,
+      ...(collections.card !== 0 ? [`Net card: ${pesos(collections.card)}`] : []),
+    ];
+    collectedRows.forEach((value, index) => {
+      text(page, value, paymentColumns[index % paymentColumns.length], nextSectionTop + 22 + Math.floor(index / paymentColumns.length) * 17, 8.5);
+    });
+    nextSectionTop += 22 + Math.ceil(collectedRows.length / paymentColumns.length) * 17;
+    nextSectionTop = wrapText(
+      page,
+      "Recorded collections can differ from order sales when a refund is made or a sale has not been collected. Older cancelled-order refunds may not have been recorded.",
+      LEFT,
+      nextSectionTop + 4,
+      RIGHT - LEFT,
+      7.5,
+      9,
+      "muted",
+    ) + 6;
+  }
+
+  rule(page, nextSectionTop);
+  sectionTitle(page, "TOP ITEMS", nextSectionTop + 22);
+  if (!rankedItems.length) {
+    text(page, "No items sold during this period.", LEFT, nextSectionTop + 44, 9, false, "muted");
+  } else {
+    rankedItems.forEach((item, index) => {
+      const y = nextSectionTop + 44 + index * 18;
+      text(page, `${index + 1}. ${item.name}`, LEFT, y, 9);
+      text(page, `${item.quantity} sold`, LEFT + 330, y, 9, true, "green");
+    });
+  }
 
   return serializePdf(pages);
+}
+
+function wrapText(page: PdfPage, value: string, x: number, top: number, width: number, size: number, lineHeight: number, color: "dark" | "green" | "muted" = "dark") {
+  const maxChars = Math.max(1, Math.floor(width / (size * 0.52)));
+  const words = value.split(/\s+/);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    if (line && line.length + 1 + word.length > maxChars) {
+      lines.push(line);
+      line = word;
+    } else {
+      line += `${line ? " " : ""}${word}`;
+    }
+  }
+  if (line) lines.push(line);
+  lines.forEach((entry, index) => text(page, entry, x, top + index * lineHeight, size, false, color));
+  return top + lines.length * lineHeight;
 }
 
 function serializePdf(pages: PdfPage[]) {
@@ -216,12 +228,6 @@ function isRealDate(value: string) {
 
 function daysBetween(startDate: string, endDate: string) {
   return (Date.parse(endDate + "T00:00:00Z") - Date.parse(startDate + "T00:00:00Z")) / 86400000;
-}
-
-function shiftDate(value: string, amount: number) {
-  const date = new Date(`${value}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + amount);
-  return date.toISOString().slice(0, 10);
 }
 
 function manilaToday() {

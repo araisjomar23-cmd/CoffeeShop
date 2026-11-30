@@ -25,7 +25,7 @@ export async function createOrder(
   requestId: string,
 ): Promise<
   | { ok: true; orderNumber: number; totalCentavos: number }
-  | { ok: false; error: string }
+  | { ok: false; error: string; retryable?: boolean }
 > {
   await requireStaffRole();
 
@@ -94,7 +94,8 @@ export async function createOrder(
     });
 
     if (error) {
-      return { ok: false, error: error.message };
+      const retryable = !error.code || /fetch|network|timeout|temporar|connection|gateway/i.test(error.message);
+      return { ok: false, error: error.message, retryable };
     }
 
     const savedOrder = data?.[0];
@@ -111,6 +112,7 @@ export async function createOrder(
     return {
       ok: false,
       error: error instanceof Error ? error.message : "Unable to save the order.",
+      retryable: true,
     };
   }
 }

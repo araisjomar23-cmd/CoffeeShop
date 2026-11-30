@@ -5,6 +5,7 @@ import { createOrder } from "@/app/actions";
 import { formatPeso } from "@/lib/money";
 import ProductPhoto from "@/components/ProductPhoto";
 import { calculateTicketTotal, cartLineKey, isAddonAllowed, restoreTicketSnapshot } from "@/lib/order-ticket";
+import { enqueueOfflineOrder, OFFLINE_ORDER_SYNCED } from "@/lib/offline-order-queue";
 import type { Tables } from "@/types/database";
 
 type MenuItem = Pick<Tables<"menu_items">, "id" | "name" | "category" | "price_centavos">;
@@ -20,6 +21,7 @@ type SaveFeedback =
       totalCentavos: number;
       orderType: "dine_in" | "takeaway";
     }
+  | { kind: "queued"; requestId: string }
   | { kind: "error"; detail: string };
 
 type TicketAction =
@@ -117,11 +119,30 @@ export default function OrderScreen({ items, addons }: { items: MenuItem[]; addo
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "e_wallet">("cash");
   const [cartRestored, setCartRestored] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [slowSave, setSlowSave] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<SaveFeedback | null>(null);
   const [customizingItem, setCustomizingItem] = useState<MenuItem | null>(null);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const didRestore = useRef(false);
   const requestIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isSaving) return;
+    const timer = window.setTimeout(() => setSlowSave(true), 6000);
+    return () => window.clearTimeout(timer);
+  }, [isSaving]);
+
+  useEffect(() => {
+    const onOfflineOrderSynced = (event: Event) => {
+      const detail = (event as CustomEvent<{ requestId: string; orderNumber: number; totalCentavos: number; orderType: "dine_in" | "takeaway" }>).detail;
+      if (!detail) return;
+      setSaveFeedback((current) => current?.kind === "queued" && current.requestId === detail.requestId
+        ? { kind: "success", orderNumber: detail.orderNumber, totalCentavos: detail.totalCentavos, orderType: detail.orderType }
+        : current);
+    };
+    window.addEventListener(OFFLINE_ORDER_SYNCED, onOfflineOrderSynced);
+    return () => window.removeEventListener(OFFLINE_ORDER_SYNCED, onOfflineOrderSynced);
+  }, []);
 
   useEffect(() => {
     if (didRestore.current) return;
@@ -191,6 +212,32 @@ export default function OrderScreen({ items, addons }: { items: MenuItem[]; addo
     setPaymentMethod(value);
   }
 
+  function queueCurrentOrder(requestId: string) {
+    const queued = enqueueOfflineOrder({
+      requestId,
+      queuedAt: Date.now(),
+      items: lines.map((line) => ({
+        menu_item_id: line.item.id,
+        quantity: line.quantity,
+        note: line.note,
+        addon_ids: line.addons.map((addon) => addon.id),
+      })),
+      customerName,
+      orderType,
+      paymentMethod,
+    });
+    if (!queued) {
+      setSaveFeedback({ kind: "error", detail: "This browser could not store the order offline. Keep this page open and reconnect before trying again." });
+      return false;
+    }
+    dispatch({ type: "clear" });
+    requestIdRef.current = null;
+    setCustomerName("");
+    setPaymentMethod("cash");
+    setSaveFeedback({ kind: "queued", requestId });
+    return true;
+  }
+
   function beginAddItem(item: MenuItem) {
     const choices = addons.filter((addon) => isAddonAllowed(item.category, addon.name));
     if (choices.length === 0) {
@@ -225,9 +272,14 @@ export default function OrderScreen({ items, addons }: { items: MenuItem[]; addo
       // The server still deduplicates during this page session if storage is unavailable.
     }
     setIsSaving(true);
+    setSlowSave(false);
     setSaveFeedback(null);
 
     try {
+      if (!navigator.onLine) {
+        queueCurrentOrder(requestId);
+        return;
+      }
       const result = await createOrder(
         lines.map((line) => ({
           menu_item_id: line.item.id,
@@ -242,6 +294,10 @@ export default function OrderScreen({ items, addons }: { items: MenuItem[]; addo
       );
 
       if (!result.ok) {
+        if (result.retryable) {
+          queueCurrentOrder(requestId);
+          return;
+        }
         setSaveFeedback({ kind: "error", detail: result.error });
         return;
       }
@@ -257,10 +313,8 @@ export default function OrderScreen({ items, addons }: { items: MenuItem[]; addo
         orderType,
       });
     } catch (error) {
-      setSaveFeedback({
-        kind: "error",
-        detail: error instanceof Error ? error.message : "Unable to save the order.",
-      });
+      const queued = queueCurrentOrder(requestId);
+      if (!queued) setSaveFeedback({ kind: "error", detail: error instanceof Error ? error.message : "Unable to save or queue the order." });
     } finally {
       setIsSaving(false);
     }
@@ -392,6 +446,7 @@ export default function OrderScreen({ items, addons }: { items: MenuItem[]; addo
               <span className="mt-1 block text-sm">{formatPeso(saveFeedback.totalCentavos)} total</span>
             </div>
           )}
+          {saveFeedback?.kind === "queued" && <div role="status" aria-live="polite" className="mb-4 rounded-xl border border-caramel/30 bg-sticky p-4 text-center text-roast"><span className="block font-semibold">Order saved on this device · waiting to sync</span><span className="mt-1 block text-sm">It will reach the kitchen and appear in Orders after the server confirms it.</span></div>}
           <TicketPanel
             lines={lines}
             totalCentavos={orderTotalCentavos}
@@ -407,6 +462,7 @@ export default function OrderScreen({ items, addons }: { items: MenuItem[]; addo
             canSubmit={canSubmit}
             onSave={() => void handleSaveOrder()}
           />
+          {isSaving && slowSave && <p role="status" aria-live="polite" className="mt-3 rounded-xl bg-pistachio/10 px-4 py-3 text-center text-sm font-medium text-roast">The connection is taking longer. Keep this page open and wait for the order confirmation before trying again.</p>}
         </aside>
       </div>
 

@@ -120,7 +120,7 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
         <StatTile label="Order sales" value={formatPeso(salesCentavos)} featured />
         <StatTile label="Orders" value={String(report.salesOrderCount)} />
         <StatTile label="Average order" value={averageCentavos === null ? "--" : formatPeso(averageCentavos)} />
-        <StatTile label="Cancelled" value={String(report.cancelledCount)} cancelled />
+        <StatTile label="Cancelled" value={String(report.cancelledCount)} cancelled={report.cancelledCount > 0} />
       </section>
       <div className={styles.overview}>
         <section aria-labelledby="payments-heading" className={styles.panel}>
