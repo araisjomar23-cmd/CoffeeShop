@@ -420,7 +420,7 @@ export default function OrderScreen({ items, addons }: { items: MenuItem[]; addo
             const checked = selectedAddonIds.includes(addon.id);
             return <label key={addon.id} className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-xl border border-roast/15 px-4 py-3 hover:border-pistachio">
               <span className="font-semibold">{addon.name}</span><span className="ml-auto text-sm tabular-nums">+{formatPeso(addon.price_centavos)}</span>
-              <input type="checkbox" checked={checked} onChange={() => setSelectedAddonIds((current) => checked ? current.filter((id) => id !== addon.id) : [...current, addon.id])} className="h-5 w-5 accent-[#3f5b45]" />
+              <input type="checkbox" checked={checked} onChange={() => setSelectedAddonIds((current) => checked ? current.filter((id) => id !== addon.id) : [...current, addon.id])} className="h-5 w-5 accent-roast" />
             </label>;
           })}</div>
           <p className="mt-5 flex items-center justify-between border-t border-roast/10 pt-4 font-semibold"><span>Item total</span><span className="tabular-nums">{formatPeso(customizingItem.price_centavos + addons.filter((addon) => selectedAddonIds.includes(addon.id)).reduce((sum, addon) => sum + addon.price_centavos, 0))}</span></p>

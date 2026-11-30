@@ -127,9 +127,9 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
           <h2 id="payments-heading">Payments</h2>
           <div className={styles.paymentBar} aria-hidden="true">
             {paymentTotal > 0 && <>
-              <span style={{ width: `${paymentTotals.cash / paymentTotal * 100}%`, background: "#304d3e" }} />
+              <span style={{ width: `${paymentTotals.cash / paymentTotal * 100}%`, background: "#2b211c" }} />
               <span style={{ width: `${paymentTotals.e_wallet / paymentTotal * 100}%`, background: "#c77d27" }} />
-              <span style={{ width: `${(paymentTotals.card + paymentTotals.unrecorded) / paymentTotal * 100}%`, background: "#a4aaa4" }} />
+              <span style={{ width: `${(paymentTotals.card + paymentTotals.unrecorded) / paymentTotal * 100}%`, background: "#b8afa3" }} />
             </>}
           </div>
           <dl className={styles.paymentAmounts}>

@@ -20,13 +20,13 @@
 .overview { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-bottom: 18px; align-items: start; }
 .panel { border: 1px solid #e9e2d7; background: var(--counter); border-radius: 15px; padding: 20px; }
 .panel h2 { font-size: 16px; font-weight: 650; }
-.paymentBar { display: flex; height: 10px; background: #edf0eb; border-radius: 4px; overflow: hidden; margin: 14px 0; }
+.paymentBar { display: flex; height: 10px; background: #eee9df; border-radius: 4px; overflow: hidden; margin: 14px 0; }
 .paymentAmounts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .paymentAmounts > div:nth-child(even) { text-align: right; }
 .paymentAmounts dt { font-size: 14px; color: var(--muted); }
 .paymentMarkerLabel { display: inline-flex; align-items: center; gap: 7px; }
 .paymentDot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; }
-.cashDot { background: #304d3e; }
+.cashDot { background: #2b211c; }
 .gcashDot { background: #c77d27; }
 .paymentAmounts dd { font-size: clamp(17px, 2.4vw, 20px); font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .refunds { border-top: 1px solid #f0f2ee; margin-top: 14px; padding-top: 12px; font-size: 14px; color: var(--muted); }
@@ -54,7 +54,7 @@
 .cancelledTotal { text-decoration: line-through; color: var(--muted); }
 .badge { display: inline-flex; font-weight: 600; justify-content: center; padding: 3px 9px; border-radius: 999px; font-size: 13px; line-height: 1.5; text-transform: capitalize; justify-self: end; }
 .preparingBadge { background: #fbeacb; color: #885817; }
-.completedBadge { background: #dfede4; color: #305e45; }
+.completedBadge { background: #f1eee9; color: #5b5148; }
 .cancelledBadge { background: #f8dfd5; color: #a84520; }
 .rangeExport { padding: 13px 20px; font-size: 14px; color: var(--muted); }
 .rangeForm { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 12px; align-items: end; margin: 16px 0; }

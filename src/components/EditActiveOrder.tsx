@@ -189,7 +189,7 @@ export default function EditActiveOrder({
                   {availableAddons.length > 0 && <fieldset className="mt-2 border-t border-roast/10 pt-2">
                     <legend className="mb-1 text-xs font-semibold text-muted">Add-ons</legend>
                     {availableAddons.map((addon) => <label key={addon.id} className="flex min-h-11 items-center gap-2 text-xs">
-                      <input type="checkbox" checked={chosenIds.includes(addon.id)} disabled={saving} onChange={() => setSelectedAddonIds((current) => ({ ...current, [menuItem.id]: chosenIds.includes(addon.id) ? chosenIds.filter((id) => id !== addon.id) : [...chosenIds, addon.id] }))} className="h-4 w-4 accent-[#3f5b45]" />
+                      <input type="checkbox" checked={chosenIds.includes(addon.id)} disabled={saving} onChange={() => setSelectedAddonIds((current) => ({ ...current, [menuItem.id]: chosenIds.includes(addon.id) ? chosenIds.filter((id) => id !== addon.id) : [...chosenIds, addon.id] }))} className="h-4 w-4 accent-roast" />
                       <span>{addon.name}</span><span className="ml-auto tabular-nums text-muted">+{formatPeso(addon.price_centavos)}</span>
                     </label>)}
                   </fieldset>}

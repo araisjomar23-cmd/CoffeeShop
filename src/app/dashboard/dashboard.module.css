@@ -8,7 +8,7 @@
 .rangeHeading span { color: var(--muted); font-size: 12px; }
 .periods { display: flex; min-width: 0; gap: 6px; margin-top: 12px; overflow-x: auto; padding: 2px 1px 6px; scrollbar-width: thin; }
 .periodLink { display: inline-flex; min-height: 38px; flex: 0 0 auto; align-items: center; justify-content: center; border: 1px solid #e2dbd0; border-radius: 9px; background: var(--counter); padding: 0 12px; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
-.periodLink:hover { border-color: #a8b49f; color: var(--roast); }
+.periodLink:hover { border-color: #c5a875; color: var(--roast); }
 .periodActive, .periodActive:hover { border-color: var(--pistachio); background: var(--pistachio); color: #fffefa; }
 .rangeForm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; margin-top: 10px; }
 .rangeForm label { min-width: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
@@ -36,7 +36,7 @@
 .statusTile span { font-size: 14px; font-weight: 600; }
 .statusTile strong { font-family: var(--font-young-serif), Georgia, serif; font-size: 28px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .new { border-color: #f0dfbd; background: #fbf1dc; color: #805523; }
-.ready { border-color: #d9e5dc; background: #eaf2ec; color: #355c42; }
+.ready { border-color: #dfcfaf; background: #f3ead8; color: #6f4c20; }
 .completed { border-color: #e6e4dd; background: #f1f0ea; color: #5b625b; }
 .cancelled { border-color: #efd9d2; background: #fbede9; color: #a84520; }
 
@@ -45,18 +45,18 @@
 .trendChart { display: grid; width: max-content; min-width: 100%; grid-auto-columns: 38px; grid-auto-flow: column; align-items: end; gap: 9px; padding: 8px 2px 0; }
 .trendColumn { display: flex; height: 138px; flex-direction: column; align-items: center; justify-content: flex-end; gap: 7px; }
 .trendTrack { display: flex; width: 24px; height: 112px; align-items: flex-end; overflow: hidden; border-radius: 6px 6px 3px 3px; background: #f2efe8; }
-.trendBar { display: block; width: 100%; min-height: 0; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #789071, #345545); }
+.trendBar { display: block; width: 100%; min-height: 0; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #c69a4d, #805622); }
 .trendLabel { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.paymentBar { display: flex; width: 100%; height: 9px; overflow: hidden; border-radius: 99px; background: #ecefe9; }
-.cashBar { background: #345545; }
+.paymentBar { display: flex; width: 100%; height: 9px; overflow: hidden; border-radius: 99px; background: #eee9df; }
+.cashBar { background: #2b211c; }
 .gcashBar { background: #c77d27; }
-.otherBar { background: #9ba49a; }
+.otherBar { background: #b8afa3; }
 .paymentList { display: grid; gap: 0; margin-top: 8px; }
 .paymentRow { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #f0ede7; padding: 9px 0; }
 .paymentRow dt { min-width: 0; color: var(--muted); font-size: 13px; }
 .paymentLabel { display: inline-flex; align-items: center; gap: 7px; }
 .paymentDot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; }
-.paymentDotCash { background: #345545; }
+.paymentDotCash { background: #2b211c; }
 .paymentDotGcash { background: #c77d27; }
 .paymentRow dd { flex-shrink: 0; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .collectionBox { margin-top: 14px; border-radius: 12px; background: #f5f3ee; padding: 14px; }
@@ -83,7 +83,7 @@
 .orderTime { white-space: nowrap; }
 .statusPill { display: inline-flex; min-height: 28px; align-items: center; justify-self: start; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 650; text-transform: capitalize; }
 .statusPill.new { background: #fbf1dc; }
-.statusPill.ready { background: #eaf2ec; }
+.statusPill.ready { background: #f3ead8; }
 .statusPill.completed { background: #f1f0ea; }
 .statusPill.cancelled { background: #fbede9; }
 .orderAmount { justify-self: end; font-size: 14px; font-variant-numeric: tabular-nums; }
