@@ -1,5 +1,3 @@
-import { summarizeCollections, summarizeSales } from "@/lib/sales-summary";
-import { readAllPages } from "@/lib/read-all-pages";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -11,12 +9,14 @@ import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/database";
 import RouteLoading from "@/components/RouteLoading";
 import SalesDatePicker from "@/components/SalesDatePicker";
+import type { SalesReportSummary } from "@/lib/sales-report";
 import styles from "./sales.module.css";
 
 type Order = Tables<"orders">;
 type OrderItem = Tables<"order_items">;
 type OrderWithItems = Omit<Order, "revision"> & { order_items: Pick<OrderItem, "item_name" | "quantity" | "note">[] };
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+const SALES_PAGE_SIZE = 50;
 
 export default function SummaryPage({ searchParams }: { searchParams: SearchParams }) {
   return (
@@ -33,7 +33,7 @@ async function AuthorizedSummaryPage({ searchParams }: { searchParams: SearchPar
     <main className={styles.page}>
       <div className={styles.container}>
         <PageHeader current="sales" role={role} title="Sales overview" description="Sales, favorites, and the numbers behind every cup." />
-        <Suspense key={(await searchParams).date?.toString() ?? "today"} fallback={<RouteLoading screen="sales" title="Sales overview" contentOnly />}>
+        <Suspense key={`${(await searchParams).date?.toString() ?? "today"}:${(await searchParams).page?.toString() ?? "1"}`} fallback={<RouteLoading screen="sales" title="Sales overview" contentOnly />}>
           <SummaryContent searchParams={searchParams} />
         </Suspense>
       </div>
@@ -55,22 +55,46 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
     day: "numeric",
   }).format(new Date(`${date}T12:00:00+08:00`));
   const today = manilaToday();
-  const previousDate = shiftDate(date, -1);
-  const nextDate = shiftDate(date, 1);
-
+  const requestedPageValue = typeof params.page === "string" ? Number.parseInt(params.page, 10) : 1;
+  const requestedPage = Number.isSafeInteger(requestedPageValue) && requestedPageValue > 0 && requestedPageValue <= 1_000_000 ? requestedPageValue : 1;
+  let report: SalesReportSummary;
   let orders: OrderWithItems[];
-  let paymentEvents: { amount_centavos: number; payment_method: string }[];
+  let page: number;
+  let totalPages: number;
   try {
     const supabase = await createClient();
-    const [daily, payments] = await Promise.all([
-      readAllPages((from, to) => supabase.from("orders")
+    const requestStartedAt = performance.now();
+    const [reportResult, ordersResult] = await Promise.all([
+      supabase.rpc("get_sales_report_summary", { p_from: date, p_to: date }),
+      supabase.from("orders")
         .select("id, order_date, order_number, customer_name, status, total_centavos, created_at, order_type, payment_method, cash_received_centavos, change_centavos, cancellation_reason, order_items(item_name, quantity, note)")
-        .eq("order_date", date).order("created_at", { ascending: false }).order("id").range(from, to)),
-      readAllPages((from, to) => supabase.from("order_payment_events").select("amount_centavos, payment_method")
-        .gte("created_at", date + "T00:00:00+08:00").lt("created_at", shiftDate(date, 1) + "T00:00:00+08:00").order("id").range(from, to)),
+        .eq("order_date", date)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range((requestedPage - 1) * SALES_PAGE_SIZE, requestedPage * SALES_PAGE_SIZE - 1),
     ]);
-    orders = daily as OrderWithItems[];
-    paymentEvents = payments;
+    if (reportResult.error) throw reportResult.error;
+    if (ordersResult.error) throw ordersResult.error;
+    if (!reportResult.data) throw new Error("The sales summary was empty.");
+    report = reportResult.data as unknown as SalesReportSummary;
+    totalPages = Math.max(1, Math.ceil(report.orderCount / SALES_PAGE_SIZE));
+    page = Math.min(requestedPage, totalPages);
+    if (page !== requestedPage) {
+      const correctedOrders = await supabase.from("orders")
+        .select("id, order_date, order_number, customer_name, status, total_centavos, created_at, order_type, payment_method, cash_received_centavos, change_centavos, cancellation_reason, order_items(item_name, quantity, note)")
+        .eq("order_date", date)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range((page - 1) * SALES_PAGE_SIZE, page * SALES_PAGE_SIZE - 1);
+      if (correctedOrders.error) throw correctedOrders.error;
+      orders = (correctedOrders.data ?? []) as OrderWithItems[];
+    } else {
+      orders = (ordersResult.data ?? []) as OrderWithItems[];
+    }
+    console.info("sales_report_fetch", {
+      durationMs: Math.round(performance.now() - requestStartedAt),
+      vercelRegion: process.env.VERCEL_REGION ?? "local",
+    });
 
   } catch {
     return (
@@ -80,8 +104,7 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
     );
   }
 
-  const { salesOrders, cancelledOrders, salesCentavos, averageCentavos, paymentTotals, unrecordedCount, rankedItems } = summarizeSales(orders);
-  const collections = summarizeCollections(paymentEvents);
+  const { salesCentavos, averageCentavos, paymentTotals, unrecordedCount, rankedItems, collections } = report;
 
   const paymentTotal = paymentTotals.cash + paymentTotals.e_wallet + paymentTotals.card + paymentTotals.unrecorded;
   return (
@@ -89,17 +112,15 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
       <section aria-label="Date navigation" className={styles.toolbar}>
         <div><p className={styles.eyebrow}>{date === today ? "Today's sales" : "Sales for"}</p><h2 className={styles.dateTitle}>{dateLabel}</h2></div>
         <div className={styles.dateActions}>
-          <Link aria-label="Previous day" href={`/summary?date=${previousDate}`} className={styles.dateArrow}><Icon name="left" /></Link>
           <SalesDatePicker date={date} today={today} />
-          {date < today ? <Link aria-label="Next day" href={`/summary?date=${nextDate}`} className={styles.dateArrow}><Icon name="right" /></Link> : <span aria-label="Next day" aria-disabled="true" className={styles.dateArrow}><Icon name="right" /></span>}
           <a href={`/summary/export?date=${date}`} className={styles.download}><Icon name="download" />Download PDF</a>
         </div>
       </section>
       <section aria-label="Sales statistics" className={styles.stats}>
         <StatTile label="Order sales" value={formatPeso(salesCentavos)} featured />
-        <StatTile label="Orders" value={String(salesOrders.length)} />
+        <StatTile label="Orders" value={String(report.salesOrderCount)} />
         <StatTile label="Average order" value={averageCentavos === null ? "--" : formatPeso(averageCentavos)} />
-        <StatTile label="Cancelled" value={String(cancelledOrders.length)} cancelled />
+        <StatTile label="Cancelled" value={String(report.cancelledCount)} cancelled />
       </section>
       <div className={styles.overview}>
         <section aria-labelledby="payments-heading" className={styles.panel}>
@@ -112,8 +133,8 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
             </>}
           </div>
           <dl className={styles.paymentAmounts}>
-            <PaymentTile label="Cash" amount={paymentTotals.cash} />
-            <PaymentTile label="GCash" amount={paymentTotals.e_wallet} />
+            <PaymentTile label="Cash" amount={paymentTotals.cash} marker="cash" />
+            <PaymentTile label="GCash" amount={paymentTotals.e_wallet} marker="gcash" />
             {paymentTotals.card > 0 && <PaymentTile label="Card" amount={paymentTotals.card} />}
             {unrecordedCount > 0 && <PaymentTile label="Method not recorded" amount={paymentTotals.unrecorded} />}
           </dl>
@@ -122,7 +143,7 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
             <summary>Collection details</summary>
             <p>Payment totals above include active orders and exclude cancelled orders.</p>
             {unrecordedCount > 0 && <p>{unrecordedCount} older orders have no payment method recorded.</p>}
-            {paymentEvents.length === 0 ? <p>No payment movements recorded for this date.</p> : <dl className={styles.paymentAmounts}>
+            {report.paymentEventCount === 0 ? <p>No payment movements recorded for this date.</p> : <dl className={styles.paymentAmounts}>
               <PaymentTile label="Received" amount={collections.received} />
               <PaymentTile label="Returned" amount={collections.returned} />
               <PaymentTile label="Net cash" amount={collections.cash} />
@@ -134,14 +155,14 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
         </section>
         <section aria-labelledby="top-items-heading" className={styles.panel}>
           <h2 id="top-items-heading">Top items</h2>
-          {rankedItems.length === 0 ? <p className={styles.empty}>No items sold.</p> : <ol className={styles.topItems}>
+        {rankedItems.length === 0 ? <p className={styles.empty}>No items sold.</p> : <ol className={styles.topItems}>
             {rankedItems.map((item, index) => <li key={item.name}><span>{index + 1}. {item.name}</span><strong>{item.quantity}</strong></li>)}
           </ol>}
         </section>
       </div>
       <section aria-labelledby="orders-heading" className={`${styles.panel} ${styles.orders}`}>
         <div className={styles.panelHeading}><h2 id="orders-heading">Orders</h2><span>Newest first</span></div>
-        {orders.length === 0 ? <p className={styles.empty}>No orders for this day yet.</p> : <ul className={styles.orderList}>
+        {report.orderCount === 0 ? <p className={styles.empty}>No orders for this day yet.</p> : <ul className={styles.orderList}>
           {orders.map((order) => <li key={order.id}>
             <details>
               <summary className={styles.orderSummary}>
@@ -154,6 +175,11 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
             </details>
           </li>)}
         </ul>}
+        {totalPages > 1 && <nav aria-label="Sales order pages" className={styles.orderPagination}>
+          {page > 1 ? <Link href={`/summary?date=${date}&page=${page - 1}`}>Newer orders</Link> : <span aria-disabled="true">Newer orders</span>}
+          <span>Page {page} of {totalPages}</span>
+          {page < totalPages ? <Link href={`/summary?date=${date}&page=${page + 1}`}>Older orders</Link> : <span aria-disabled="true">Older orders</span>}
+        </nav>}
       </section>
       <details className={`${styles.panel} ${styles.rangeExport}`}>
         <summary>Export a date range</summary>
@@ -168,8 +194,9 @@ async function SummaryContent({ searchParams }: { searchParams: SearchParams }) 
   );
 }
 
-function PaymentTile({ label, amount }: { label: string; amount: number }) {
-  return <div><dt>{label}</dt><dd>{formatPeso(amount)}</dd></div>;
+function PaymentTile({ label, amount, marker }: { label: string; amount: number; marker?: "cash" | "gcash" }) {
+  const markerClass = marker === "cash" ? styles.cashDot : marker === "gcash" ? styles.gcashDot : "";
+  return <div><dt className={marker ? styles.paymentMarkerLabel : undefined}>{marker && <span aria-hidden="true" className={`${styles.paymentDot} ${markerClass}`} />}{label}</dt><dd>{formatPeso(amount)}</dd></div>;
 }
 
 function StatTile({ label, value, featured = false, cancelled = false }: { label: string; value: string; featured?: boolean; cancelled?: boolean }) {
@@ -231,12 +258,6 @@ function manilaToday() {
   }).formatToParts(new Date());
   const part = (type: "year" | "month" | "day") => parts.find((entry) => entry.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
-}
-
-function shiftDate(value: string, amount: number) {
-  const date = new Date(`${value}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + amount);
-  return date.toISOString().slice(0, 10);
 }
 
 function SummaryLoading() {

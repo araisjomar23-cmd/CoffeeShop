@@ -7,7 +7,7 @@ import ProductPhoto from "@/components/ProductPhoto";
 import { calculateTicketTotal, cartLineKey, isAddonAllowed, restoreTicketSnapshot } from "@/lib/order-ticket";
 import type { Tables } from "@/types/database";
 
-type MenuItem = Tables<"menu_items">;
+type MenuItem = Pick<Tables<"menu_items">, "id" | "name" | "category" | "price_centavos">;
 type CartLine = { key: string; item: MenuItem; quantity: number; note: string; addons: MenuItem[] };
 type Cart = Record<string, CartLine>;
 type MenuDisplayCard =

@@ -24,6 +24,10 @@
 .paymentAmounts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .paymentAmounts > div:nth-child(even) { text-align: right; }
 .paymentAmounts dt { font-size: 14px; color: var(--muted); }
+.paymentMarkerLabel { display: inline-flex; align-items: center; gap: 7px; }
+.paymentDot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; }
+.cashDot { background: #304d3e; }
+.gcashDot { background: #c77d27; }
 .paymentAmounts dd { font-size: clamp(17px, 2.4vw, 20px); font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .refunds { border-top: 1px solid #f0f2ee; margin-top: 14px; padding-top: 12px; font-size: 14px; color: var(--muted); }
 .refunds strong { color: var(--roast); font-weight: 500; }
@@ -34,6 +38,10 @@
 .topItems li { display: flex; justify-content: space-between; gap: 16px; }
 .topItems strong { font-weight: 500; }
 .orders { margin-bottom: 14px; }
+.orderPagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f2ee; font-size: 14px; }
+.orderPagination a { display: inline-flex; min-height: 40px; align-items: center; border: 1px solid #e1dacd; border-radius: 9px; padding: 0 12px; color: var(--pistachio); font-weight: 650; }
+.orderPagination a:hover { background: #f6f3ed; }
+.orderPagination [aria-disabled="true"] { color: #9a9a92; }
 .panelHeading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .panelHeading > span { color: var(--muted); font-size: 14px; }
 .orderList { list-style: none; }
@@ -64,7 +72,7 @@
   .container { padding: 14px 18px 40px; }
   .toolbar { flex-wrap: wrap; gap: 14px; }
   .dateTitle { font-size: 25px; }
-  .dateActions { width: 100%; display: grid; grid-template-columns: 44px minmax(0,1fr) 44px auto; }
+  .dateActions { width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto; }
   .dateActions input { width: 100%; min-height: 44px; font-size: 16px; }
   .dateArrow, .download { min-height: 44px; }
   .stat { min-height: 125px; padding: 17px; }
@@ -81,8 +89,7 @@
 }
 @media (max-width: 480px) {
   .container { padding: 12px 14px 32px; }
-  .dateActions { grid-template-columns: 44px minmax(0,1fr) 44px; }
-  .dateActions .download { grid-column: 1 / -1; }
+  .dateActions { grid-template-columns: minmax(0,1fr) auto; }
   .stats { gap: 10px; }
   .stat { padding: 14px; }
   .stat > strong { font-size: clamp(22px, 6vw, 28px); }

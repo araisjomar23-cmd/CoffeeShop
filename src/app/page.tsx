@@ -7,7 +7,7 @@ import PageHeader from "@/components/PageHeader";
 import RouteLoading from "@/components/RouteLoading";
 import type { Tables } from "@/types/database";
 
-type MenuItem = Tables<"menu_items">;
+type MenuItem = Pick<Tables<"menu_items">, "id" | "name" | "category" | "price_centavos">;
 type MenuResult = { items: MenuItem[]; addons: MenuItem[]; errorMessage: string | null };
 
 export default function HomePage() {
@@ -55,7 +55,7 @@ async function MenuItems() {
 async function loadMenuItems(): Promise<MenuResult> {
   try {
     const supabase = await createClient();
-    const menuResult = await supabase.from("menu_items").select("*").eq("is_active", true).order("category", { ascending: true }).order("name", { ascending: true });
+    const menuResult = await supabase.from("menu_items").select("id, name, category, price_centavos").eq("is_active", true).order("category", { ascending: true }).order("name", { ascending: true });
 
     if (menuResult.error) return { items: [], addons: [], errorMessage: menuResult.error.message };
 

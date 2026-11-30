@@ -5,17 +5,10 @@ import PageHeader from "@/components/PageHeader";
 import RouteLoading from "@/components/RouteLoading";
 import { requireStaffRole } from "@/lib/auth";
 import { formatPeso } from "@/lib/money";
-import { readAllPages } from "@/lib/read-all-pages";
-import { summarizeCollections, summarizeSales } from "@/lib/sales-summary";
+import type { SalesReportSummary } from "@/lib/sales-report";
 import { createClient } from "@/lib/supabase/server";
-import type { Tables } from "@/types/database";
 import styles from "./dashboard.module.css";
 
-type OrderItem = Tables<"order_items">;
-type DashboardOrder = Pick<Tables<"orders">, "id" | "order_date" | "order_number" | "customer_name" | "status" | "total_centavos" | "created_at" | "payment_method"> & {
-  order_items: Pick<OrderItem, "item_name" | "quantity">[];
-};
-type PaymentEvent = { amount_centavos: number; payment_method: string };
 type DashboardPeriod = "today" | "this-week" | "last-week" | "this-month" | "custom";
 type DashboardQuery = Record<string, string | string[] | undefined>;
 type DashboardSearchParams = Promise<DashboardQuery>;
@@ -46,44 +39,27 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
   const range = getDateRange(params, manilaToday());
   const { startDate, endDate, period } = range;
   const periodLabel = getPeriodLabel(period);
-  let orders: DashboardOrder[];
-  let paymentEvents: PaymentEvent[];
+  let report: SalesReportSummary;
 
   try {
     const supabase = await createClient();
-    const [dailyOrders, dailyPayments] = await Promise.all([
-      readAllPages((from, to) => supabase.from("orders")
-        .select("id, order_date, order_number, customer_name, status, total_centavos, created_at, payment_method, order_items(item_name, quantity)")
-        .gte("order_date", startDate)
-        .lte("order_date", endDate)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(from, to)),
-      readAllPages((from, to) => supabase.from("order_payment_events")
-        .select("amount_centavos, payment_method")
-        .gte("created_at", `${startDate}T00:00:00+08:00`)
-        .lt("created_at", `${shiftDate(endDate, 1)}T00:00:00+08:00`)
-        .order("id")
-        .range(from, to)),
-    ]);
-    orders = dailyOrders as DashboardOrder[];
-    paymentEvents = dailyPayments;
+    const requestStartedAt = performance.now();
+    const { data, error } = await supabase.rpc("get_sales_report_summary", { p_from: startDate, p_to: endDate });
+    if (error) throw error;
+    if (!data) throw new Error("The report summary was empty.");
+    report = data as unknown as SalesReportSummary;
+    console.info("dashboard_report_fetch", {
+      durationMs: Math.round(performance.now() - requestStartedAt),
+      vercelRegion: process.env.VERCEL_REGION ?? "local",
+    });
   } catch {
     return <p role="alert" className={styles.error}>Could not load the dashboard. Refresh to try again.</p>;
   }
 
-  const { salesOrders, cancelledOrders, salesCentavos, averageCentavos, paymentTotals, rankedItems } = summarizeSales(orders, 5);
-  const collections = summarizeCollections(paymentEvents);
+  const { salesOrderCount, cancelledCount, salesCentavos, averageCentavos, paymentTotals, rankedItems, collections, statusCounts, recentOrders } = report;
   const paymentTotal = paymentTotals.cash + paymentTotals.e_wallet + paymentTotals.card + paymentTotals.unrecorded;
-  const statusCounts = {
-    new: orders.filter((order) => order.status === "new").length,
-    ready: orders.filter((order) => order.status === "ready").length,
-    completed: orders.filter((order) => order.status === "completed").length,
-    cancelled: cancelledOrders.length,
-  };
-  const recentOrders = orders.slice(0, 5);
   const dateLabel = formatDateRange(startDate, endDate);
-  const trend = buildSalesTrend(salesOrders, startDate, endDate);
+  const trend = buildSalesTrend(report.dailySales, startDate, endDate);
   const dailySalesTitle = differenceInDays(startDate, endDate) > 35 ? "Weekly sales trend" : "Sales by day";
   const maxTrendSales = Math.max(0, ...trend.map((point) => point.total));
 
@@ -113,9 +89,9 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
 
       <section aria-label="Key numbers for selected sales period" className={styles.metrics}>
         <Metric label="Order sales" value={formatPeso(salesCentavos)} detail="Non-cancelled orders" featured />
-        <Metric label="Orders" value={String(salesOrders.length)} detail={`${statusCounts.new + statusCounts.ready} still in progress`} />
+        <Metric label="Orders" value={String(salesOrderCount)} detail={`${statusCounts.new + statusCounts.ready} still in progress`} />
         <Metric label="Average order" value={averageCentavos === null ? "--" : formatPeso(averageCentavos)} detail="Per non-cancelled order" />
-        <Metric label="Cancelled" value={String(cancelledOrders.length)} detail="Excluded from sales" alert={cancelledOrders.length > 0} />
+        <Metric label="Cancelled" value={String(cancelledCount)} detail="Excluded from sales" alert={cancelledCount > 0} />
       </section>
 
       <section aria-labelledby="trend-heading" className={styles.panel}>
@@ -152,8 +128,8 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
             </>}
           </div>
           <dl className={styles.paymentList}>
-            <PaymentRow label="Cash" amount={paymentTotals.cash} />
-            <PaymentRow label="GCash" amount={paymentTotals.e_wallet} />
+            <PaymentRow label="Cash" amount={paymentTotals.cash} marker="cash" />
+            <PaymentRow label="GCash" amount={paymentTotals.e_wallet} marker="gcash" />
             {paymentTotals.card > 0 && <PaymentRow label="Card" amount={paymentTotals.card} />}
             {paymentTotals.unrecorded > 0 && <PaymentRow label="Method not recorded" amount={paymentTotals.unrecorded} />}
           </dl>
@@ -197,8 +173,9 @@ function StatusTile({ label, count, tone }: { label: string; count: number; tone
   return <div className={`${styles.statusTile} ${styles[tone]}`}><span>{label}</span><strong>{count}</strong></div>;
 }
 
-function PaymentRow({ label, amount }: { label: string; amount: number }) {
-  return <div className={styles.paymentRow}><dt>{label}</dt><dd>{formatPeso(amount)}</dd></div>;
+function PaymentRow({ label, amount, marker }: { label: string; amount: number; marker?: "cash" | "gcash" }) {
+  const markerClass = marker === "cash" ? styles.paymentDotCash : marker === "gcash" ? styles.paymentDotGcash : "";
+  return <div className={styles.paymentRow}><dt className={marker ? styles.paymentLabel : undefined}>{marker && <span aria-hidden="true" className={`${styles.paymentDot} ${markerClass}`} />}{label}</dt><dd>{formatPeso(amount)}</dd></div>;
 }
 
 function StatusPill({ status }: { status: string }) {
@@ -249,21 +226,21 @@ function periodHref(period: Exclude<DashboardPeriod, "custom">) {
   return `/dashboard?period=${period}`;
 }
 
-function buildSalesTrend(orders: DashboardOrder[], startDate: string, endDate: string): TrendPoint[] {
+function buildSalesTrend(dailySales: SalesReportSummary["dailySales"], startDate: string, endDate: string): TrendPoint[] {
   const days = differenceInDays(startDate, endDate);
   const totals = new Map<string, number>();
 
   if (days <= 35) {
-    for (const order of orders) totals.set(order.order_date, (totals.get(order.order_date) ?? 0) + order.total_centavos);
+    for (const point of dailySales) totals.set(point.date, point.total);
     return Array.from({ length: days }, (_, index) => {
       const key = shiftDate(startDate, index);
       return { key, label: days <= 7 ? weekdayLabel(key) : String(Number(key.slice(-2))), total: totals.get(key) ?? 0 };
     });
   }
 
-  for (const order of orders) {
-    const key = weekStart(order.order_date);
-    totals.set(key, (totals.get(key) ?? 0) + order.total_centavos);
+  for (const point of dailySales) {
+    const key = weekStart(point.date);
+    totals.set(key, (totals.get(key) ?? 0) + point.total);
   }
   const firstWeek = weekStart(startDate);
   const lastWeek = weekStart(endDate);

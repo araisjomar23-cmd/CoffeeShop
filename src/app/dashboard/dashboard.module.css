@@ -54,6 +54,10 @@
 .paymentList { display: grid; gap: 0; margin-top: 8px; }
 .paymentRow { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #f0ede7; padding: 9px 0; }
 .paymentRow dt { min-width: 0; color: var(--muted); font-size: 13px; }
+.paymentLabel { display: inline-flex; align-items: center; gap: 7px; }
+.paymentDot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; }
+.paymentDotCash { background: #345545; }
+.paymentDotGcash { background: #c77d27; }
 .paymentRow dd { flex-shrink: 0; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .collectionBox { margin-top: 14px; border-radius: 12px; background: #f5f3ee; padding: 14px; }
 .collectionBox h3 { font-size: 14px; font-weight: 650; }

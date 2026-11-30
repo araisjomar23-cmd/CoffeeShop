@@ -303,6 +303,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_sales_report_summary: {
+        Args: { p_from: string; p_to: string }
+        Returns: Json
+      }
       create_order_idempotent: {
         Args: {
           p_payment_method: string
