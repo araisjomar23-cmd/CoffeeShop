@@ -51,7 +51,7 @@ export default function KitchenOrderActions({ orderId, status }: { orderId: stri
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
-      {(nextStatus || isCompleted) && <button type="button" onClick={() => startTransition(advance)} disabled={saving} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-pistachio px-4 text-sm font-semibold text-counter hover:brightness-95 disabled:opacity-60"><Icon name={saving ? "refresh" : isCompleted ? "plus" : "check"} className="shrink-0" />{saving ? "Saving..." : actionLabel}</button>}
+      {(nextStatus || isCompleted) && <button type="button" onClick={() => startTransition(advance)} disabled={saving} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-pistachio px-4 text-sm font-semibold text-counter hover:brightness-95 disabled:opacity-60">{saving ? <Icon name="refresh" className="shrink-0" /> : !isCompleted && <Icon name="check" className="shrink-0" />}{saving ? "Saving..." : actionLabel}</button>}
       <Link href={`/kitchen/print/${orderId}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium text-muted hover:bg-steam hover:text-roast"><Icon name="printer" />Print ticket</Link>
       {error && <p role="alert" className="w-full text-sm text-error">{error}</p>}
       {message && <p role="status" className="w-full text-sm text-muted">{message}</p>}
