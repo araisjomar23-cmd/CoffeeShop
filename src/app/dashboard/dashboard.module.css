@@ -110,9 +110,13 @@
   .rangePanel:hover, .metric:hover, .panel:hover, .statusTile:hover { transform: translateY(-2px); border-color: #d8cbb7; box-shadow: 0 8px 20px rgb(43 33 28 / 7%); }
   .metric.featured:hover { filter: brightness(1.04); }
 }
+@media (hover: none) and (pointer: coarse) {
+  .rangePanel:active, .metric:active, .panel:active, .statusTile:active { transform: scale(.99); box-shadow: 0 4px 12px rgb(43 33 28 / 9%); filter: brightness(.99); }
+}
 @media (prefers-reduced-motion: reduce) {
   .rangePanel, .metric, .panel, .statusTile, .trendBar { transition: none; }
-  .rangePanel:hover, .metric:hover, .panel:hover, .statusTile:hover { transform: none; }
+  .rangePanel:hover, .metric:hover, .panel:hover, .statusTile:hover,
+  .rangePanel:active, .metric:active, .panel:active, .statusTile:active { transform: none; }
 }
 
 @media (max-width: 850px) {
@@ -154,7 +158,12 @@
 
 @media (max-width: 360px) {
   .metrics { gap: 8px; }
-  .metric { padding: 12px; }
-  .metric strong { font-size: 20px; }
+  .metrics { grid-template-columns: minmax(0, 1fr); }
+  .metric { min-height: 100px; padding: 12px; }
+  .metric strong { margin-top: 7px; font-size: clamp(21px, 7vw, 25px); }
   .panelHeading > a { font-size: 12px; }
+  .rangeForm { grid-template-columns: minmax(0, 1fr); }
+  .rangeForm button { grid-column: auto; }
+  .panel { padding: 13px; }
+  .recentScroller { max-height: 50vh; }
 }
