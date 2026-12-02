@@ -68,8 +68,13 @@
   .stat:not(.featured):hover, .panel:hover { transform: translateY(-2px); border-color: #d8cbb7; box-shadow: 0 8px 20px rgb(43 33 28 / 7%); }
   .stat.featured:hover { transform: translateY(-2px); filter: brightness(1.04); box-shadow: 0 8px 20px rgb(43 33 28 / 12%); }
 }
+@media (hover: none) and (pointer: coarse) {
+  .stat:active, .panel:active, .panel:has(a:active), .panel:has(button:active), .panel:has(summary:active) { transform: scale(.995); box-shadow: 0 4px 12px rgb(43 33 28 / 9%); filter: brightness(.99); }
+  .orderSummary:active { background: #f6f3ed; border-radius: 5px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .stat, .panel { transition: none; }
+  .stat:active, .panel:active, .panel:has(a:active), .panel:has(button:active), .panel:has(summary:active) { transform: none; }
 }
 @media (max-width: 900px) {
   .stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
